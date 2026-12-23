@@ -31,6 +31,8 @@ canvas, img, video { display: block; max-width: 100%; }
 [hidden] { display: none !important; }
 .small { font-size: 15px; color: var(--soft); }
 .boot { padding: 40vh 20px 0; text-align: center; max-width: none; }
+.boot button { margin-top: 20px; }
+.boot p { margin: 0 auto; }
 
 /* Controls */
 button, .button { font: 600 17px/1.2 Barlow, system-ui, sans-serif; color: inherit; cursor: pointer; border: 0; background: none; border-radius: 10px; min-height: 48px; text-decoration: none; touch-action: manipulation; }
