@@ -1,0 +1,78 @@
+// Turns a video file into a clip: numbered pictures, each with its body points.
+
+export const PICTURE = 640; // longest side of a stored picture
+
+/** Opens a video file and waits until its size and length are known. */
+export async function openVideo(file) {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  const url = URL.createObjectURL(file);
+  video.src = url;
+  video.close = () => { video.removeAttribute('src'); video.load(); URL.revokeObjectURL(url); };
+  await new Promise((resolve, reject) => {
+    video.onloadeddata = resolve;
+    video.onerror = () => reject(new Error('unreadable'));
+    video.load();
+    setTimeout(() => reject(new Error('unreadable')), 20000);
+  });
+  if (!isFinite(video.duration)) { // some recordings only know their length at the end
+    await seek(video, 1e7);
+    await seek(video, 0);
+  }
+  if (!video.videoWidth) { video.close(); throw new Error('unreadable'); }
+  return video;
+}
+
+export async function seek(video, time) {
+  const to = Math.min(Math.max(0, time), Math.max(0, (video.duration || time) - 0.001));
+  if (Math.abs(video.currentTime - to) < 1e-4 && video.readyState >= 2) return;
+  await new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); video.removeEventListener('seeked', done); resolve(); };
+    const timer = setTimeout(done, 3000);
+    video.addEventListener('seeked', done);
+    video.currentTime = to;
+  });
+}
+
+/** crop: { x, y, w, h } in shares of the picture. */
+export function pictureSize(video, crop = FULL, longest = PICTURE) {
+  const w = video.videoWidth * crop.w, h = video.videoHeight * crop.h;
+  const k = Math.min(1, longest / Math.max(w, h)) || 1;
+  // Small sources are enlarged to a workable size, so far-off players track.
+  const up = Math.max(w, h) * k < 360 ? 360 / (Math.max(w, h) * k) : 1;
+  return { width: Math.round(w * k * up), height: Math.round(h * k * up) };
+}
+export const FULL = { x: 0, y: 0, w: 1, h: 1 };
+
+export function draw(ctx, video, crop = FULL) {
+  const { videoWidth: W, videoHeight: H } = video;
+  ctx.drawImage(video, crop.x * W, crop.y * H, crop.w * W, crop.h * H, 0, 0, ctx.canvas.width, ctx.canvas.height);
+}
+
+export const toJpeg = (canvas, quality = 0.72) =>
+  new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+
+/**
+ * Reads pictures at a steady rate between start and end and finds the player
+ * in each. pictures: false skips storing them, for a quick first look.
+ */
+export async function extract(video, pose, { start = 0, end = video.duration, fps = 30, crop = FULL, pictures = true, onProgress = () => {}, signal } = {}) {
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas, pictureSize(video, crop));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  await pose.restart();
+  const total = Math.max(1, Math.floor((end - start) * fps));
+  const frames = [];
+  for (let i = 0; i < total; i++) {
+    signal?.throwIfAborted();
+    const t = start + (i + 0.5) / fps;
+    await seek(video, t);
+    draw(ctx, video, crop);
+    const found = pose.detect(canvas, t);
+    frames.push({ t, ...found, jpeg: pictures ? await toJpeg(canvas) : null });
+    onProgress((i + 1) / total, canvas, found.p);
+  }
+  return { width: canvas.width, height: canvas.height, frames };
+}

@@ -1,0 +1,334 @@
+import { choice, h, icon, iconButton, plural, select, toast } from './dom.js';
+import { checksFor, goalFor, judge, newId, player, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
+import { loadPose } from '../pose/landmarker.js';
+import { PICTURE, toJpeg } from '../pose/extract.js';
+import { Watcher, framing } from '../live/watcher.js';
+import { callOut, compare, tell } from '../analysis/compare.js';
+import { checkById } from '../analysis/checks.js';
+import { KINDS, MOVES, goalName, moveOf } from '../analysis/moves.js';
+import { aimed, spoken, summarize } from '../analysis/practice.js';
+import { drawBody } from './figure.js';
+import { packClip } from './add.js';
+import { hush, speak, wake } from '../voice.js';
+import { setupPicture } from './art.js';
+
+const FRAMING = {
+  none: ['Step into the picture', null],
+  feet: ['Step back until your feet show', 'Step back so I can see your feet.'],
+  head: ['Step back until your head shows', 'Step back so I can see your head.'],
+  side: ['Move to the middle of the picture', 'Move to the middle.'],
+  far: ['Move your phone closer', 'Move the phone a little closer.'],
+};
+
+export async function live() {
+  let p = prefs();
+  const { sport } = p, who = await player(), side = sideFor(sport, who);
+  const goal = await goalFor(sport, who);
+  let move = goal ? moveOf(goal) : sport, w = MOVES[move], checks = checksFor(move);
+  let only = checks.some((c) => c.id === who.focus?.[move]) ? who.focus[move] : null;
+  let stream = null, running = false, gone = false, lock = null;
+  // One practice: everything recorded until this screen closes.
+  const practice = { id: newId(), results: [], saving: [], count: 0, over: false };
+
+  const video = h('video', { playsInline: true, muted: true, autoplay: true });
+  video.setAttribute('playsinline', '');
+  const over = h('canvas');
+  const cue = h('p.cue', { role: 'status' }), detail = h('p.cue-detail');
+  const chips = h('div.rep-chips', { 'aria-label': `This session’s ${w.reps}` });
+  const tally = h('p.tally');
+  const panel = h('div.cue-panel', { hidden: true }, cue, detail, tally, chips);
+  const rate = h('span.rate');
+  const voiceButton = iconButton(p.voice ? 'sound' : 'mute', p.voice ? 'Turn the voice off' : 'Turn the voice on', () => {
+    p = setPrefs({ voice: !p.voice });
+    voiceButton.replaceChildren(icon(p.voice ? 'sound' : 'mute'));
+    voiceButton.setAttribute('aria-label', p.voice ? 'Turn the voice off' : 'Turn the voice on');
+    if (p.voice) wake('Voice on.'); else hush();
+  });
+  const flipButton = iconButton('flip', 'Use the other camera', async () => {
+    p = setPrefs({ camera: p.camera === 'user' ? 'environment' : 'user' });
+    if (running) await openCamera().catch(problem);
+  });
+  const intro = h('div.live-intro');
+  const el = h('section.live', {}, h('div.live-view', {}, video, over),
+    h('header.live-bar', {}, h('button.round', { type: 'button', 'aria-label': 'Finish', onclick: () => finish() }, icon('back')), h('strong', {}, goal ? goalName(goal) : sport === 'hitting' ? 'Hitting' : 'Pitching'), rate, voiceButton, flipButton),
+    panel, intro);
+
+  const say = (text) => { if (p.voice) speak(text); };
+
+  function showIntro(message) {
+    running = false;
+    panel.hidden = true;
+    intro.hidden = false;
+    const start = h('button.main', { type: 'button', onclick: () => begin(start) }, icon('camera'), 'Turn on the camera');
+    intro.replaceChildren(...[
+      h('h1', {}, 'Set up your phone'),
+      message && h('p.problem', { role: 'alert' }, message),
+      setupPicture(sport),
+      h('ul.tips', {},
+        h('li', {}, sport === 'hitting' ? 'Across the plate from you, facing your chest' : 'On your throwing-arm side, level with you'),
+        h('li', {}, 'Waist high, leaning on something steady'),
+        h('li', {}, 'Your whole body in the picture, feet included'),
+        h('li', {}, 'Only you in the picture, and out of the way of the ball')),
+      !goal && h('p.note', {}, `You have no goal video yet, so your ${w.reps} will be recorded but not coached. Your best one can become your goal.`),
+      !goal && sport === 'hitting' && select('kind', 'What are you practicing?', KINDS.hitting.map(([name, m]) => [m, name]), move, (m) => { move = m; w = MOVES[m]; checks = checksFor(m); showIntro(); }),
+      goal && select('focus', 'What to work on', [[null, 'Let the coach pick'], ...checks.map((c) => [c.id, c.label])], only, (id) => { only = id; update(who.id, { focus: { ...who.focus, [move]: id ?? undefined } }); }),
+      choice('count', `How many ${w.reps}?`, [[0, 'No limit'], [5, '5'], [10, '10'], [20, '20']], p.count, (n) => { p = setPrefs({ count: n }); }),
+      start,
+      h('details.more', {}, h('summary', {}, 'Camera slow or jumpy?'),
+        choice('tracking', 'Body tracking', [['auto', 'Automatic'], ['full', 'Exact'], ['lite', 'Fast']], p.tracking, (v) => { p = setPrefs({ tracking: v, slowPhone: false }); }),
+        h('p.small', {}, 'Fast tracking keeps up with quick hands on older phones, but it is less exact, so the coach only mentions clear mistakes. Automatic switches to it when your phone needs it.')),
+    ].filter(Boolean));
+  }
+
+  async function begin(button) {
+    button.disabled = true;
+    button.textContent = 'Starting…';
+    if (p.voice) wake('Okay.'); // speech has to start from a tap on phones
+    try {
+      const model = p.tracking === 'auto' ? (p.slowPhone ? 'lite' : 'full') : p.tracking;
+      const ready = loadPose((u) => { if (u < 1) button.textContent = `Loading the coach (${Math.round(u * 100)}%)`; }, model);
+      ready.catch(() => {});
+      await openCamera();
+      const pose = await ready;
+      if (gone) return stopCamera();
+      await pose.restart();
+      intro.hidden = true;
+      panel.hidden = false;
+      run(pose);
+    } catch (e) { problem(e); }
+  }
+
+  function problem(e) {
+    console.error(e);
+    stopCamera();
+    if (gone) return;
+    const hosted = !!globalThis.claude;
+    showIntro(e.name === 'NotAllowedError'
+      ? hosted ? 'The camera did not start. If you just chose Allow, try once more. The Claude app cannot use the camera, so there you need to open this page in Safari or Chrome.' : 'The camera is blocked for this page. Allow it in your browser’s settings for this site, then try again.'
+      : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No camera was found on this device. You can still check a video from the start page.'
+        : e.name === 'NotReadableError' ? 'Another app is using the camera. Close it, then try again.'
+          : !navigator.mediaDevices ? 'This browser gives no access to the camera. Open the page over https in Safari or Chrome.'
+            : e.name === 'CoachLoadError' ? 'The coach’s body tracking did not load. Check your connection and try again.'
+              : 'The coach could not start. Try again.');
+  }
+
+  async function openCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera access');
+    stopCamera();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      // 60 pictures a second where the camera can: less blur on fast hands.
+      video: { facingMode: p.camera, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+    });
+    if (gone) return stopCamera();
+    video.srcObject = stream;
+    const front = stream.getVideoTracks()[0].getSettings?.().facingMode === 'user' || p.camera === 'user';
+    el.classList.toggle('mirror', front);
+    stream.getVideoTracks()[0].addEventListener('ended', () => { if (running) showIntro('The camera stopped. Turn it on again to go on.'); });
+    await video.play();
+    lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  }
+
+  function stopCamera() {
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = null;
+    lock?.release?.().catch(() => {});
+    lock = null;
+  }
+
+  /** Ends the practice: says how it went, after what it says to the last rep. */
+  async function finish(last = '') {
+    if (practice.over) return;
+    practice.over = true;
+    running = false;
+    const { results, count } = practice;
+    if (!count) { location.hash = '#home'; return; }
+    const names = { one: w.rep, many: w.reps };
+    const one = only && aimed(results, only), about = only && checkById[only].label;
+    say(`${last} ${!results.length ? `That's ${count} recorded.`
+      : !only ? spoken(summarize(results), names)
+        : `That's ${plural(count, w.rep, w.reps)}. ${one.seen ? `${about}: right in ${one.good} of ${one.seen}.` : `I could not see your ${about.toLowerCase()} well enough to judge it.`}`}`.trim());
+    stopCamera();
+    cue.textContent = 'Saving…';
+    await Promise.allSettled(practice.saving);
+    if (gone) return;
+    practice.talking = true; // so that leaving does not cut the voice off
+    location.hash = practice.saved ? `#session-${practice.id}` : '#home';
+  }
+
+  function run(engine) {
+    let pose = engine;
+    running = true;
+    const watcher = new Watcher({ move, side });
+    const stanceChecks = checks.filter((c) => c.phase === 'stance' && (!only || c.id === only));
+    const shot = document.createElement('canvas'), ctx = shot.getContext('2d');
+    let last = -1, focus = null, holdUntil = 0;
+    let trouble = null, troubleSince = 0, troubleSaid = -99;
+    let stanceState = 'wait', stanceFault = null, stanceHits = 0, stanceAt = 0, angleTold = false, praised = false;
+    const pace = [], work = [];
+
+    const show = (text, more = '', tone = '') => {
+      if (cue.textContent !== text) cue.textContent = text;
+      if (detail.textContent !== more) detail.textContent = more;
+      panel.dataset.tone = tone;
+    };
+    const idle = () => show(w.ready, !goal ? 'Recording only: no goal video yet' : only ? `Working on: ${checkById[only].label.toLowerCase()}` : '');
+    const count = () => { tally.textContent = p.count ? `${practice.count} of ${p.count}` : ''; };
+    idle();
+    count();
+
+    const next = () => {
+      if (!running || gone) return;
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, m) => frame((m.captureTime ?? m.presentationTime ?? now) / 1000));
+      else requestAnimationFrame((now) => frame(now / 1000));
+    };
+
+    const frame = (t) => {
+      if (!running || gone) return;
+      if (video.videoWidth && t > last + 0.004) {
+        try { look(t); } catch (e) { return problem(e); }
+      }
+      next();
+    };
+
+    /** Swaps in the faster tracking when this phone cannot keep up. */
+    function lighten() {
+      if (p.tracking !== 'auto' || pose.model === 'lite' || p.slowPhone) return;
+      p = setPrefs({ slowPhone: true });
+      loadPose(() => {}, 'lite').then(async (lite) => {
+        await lite.restart();
+        if (!running || gone) return;
+        pose = lite;
+        focus = null; // the two kinds of tracking judge differently
+        watcher.frames.length = 0;
+        pace.length = work.length = 0;
+        toast('Switched to faster tracking for this phone.');
+      }).catch((e) => console.error(e));
+    }
+
+    function look(t) {
+      const k = Math.min(1, PICTURE / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.round(video.videoWidth * k), height = Math.round(video.videoHeight * k);
+      if (shot.width !== width || shot.height !== height) {
+        shot.width = width; shot.height = height; over.width = width; over.height = height;
+        watcher.frames.length = 0;
+      }
+      const began = performance.now();
+      ctx.drawImage(video, 0, 0, width, height);
+      const { p: points, w: world } = pose.detect(shot, t);
+      const f = { t, p: points, w: world, jpeg: null };
+      f.picture = toJpeg(shot).then((b) => { f.jpeg = b; });
+      if (last > 0) { pace.push(t - last); if (pace.length > 40) pace.shift(); }
+      last = t;
+
+      const o = over.getContext('2d');
+      o.drawImage(shot, 0, 0); // the very picture that was read, so lines and body line up
+      drawBody(o, points, ({ x, y }) => [x * height, y * height], { width: Math.max(2, height / 160), mark: stanceState === 'fix' ? checkById[stanceFault.id].joints : [] });
+
+      const rep = watcher.push(f);
+      if (rep) onRep(rep, t);
+      else if (t - stanceAt > 0.2) { stanceAt = t; check(points, t, width / height); }
+      // Counts the time spent here, not the camera's own pace, which drops in the dark.
+      work.push(performance.now() - began);
+      if (work.length === 24) {
+        const usual = work.sort((a, b) => a - b)[12];
+        work.length = 0;
+        if (usual > 40) lighten();
+      }
+      if (pace.length === 40) {
+        const fps = Math.round(pace.length / pace.reduce((a, b) => a + b, 0));
+        rate.textContent = fps < 15 ? `${fps} fps, too slow for fast ${w.reps}` : `${fps} fps`;
+        rate.classList.toggle('warn', fps < 15);
+      }
+    }
+
+    function check(points, t, aspect) {
+      if (t < holdUntil) return;
+      const now = framing(points, aspect);
+      if (now !== trouble) { trouble = now; troubleSince = t; }
+      if (trouble) {
+        if (t - troubleSince < 1) return;
+        const [text, voice] = FRAMING[trouble];
+        show(text, '', 'warn');
+        if (voice && t - troubleSaid > 9) { troubleSaid = t; say(voice); }
+        return;
+      }
+      if (panel.dataset.tone === 'warn') idle();
+      if (!goal) return;
+      const s = watcher.stance();
+      if (!s) { stanceHits = 0; return; }
+      if (++stanceHits < 3) return;
+      const r = compare({ sport: move, lite: pose.model === 'lite', ...s }, goal.analysis, stanceChecks);
+      if (r.viewOff && !angleTold) {
+        angleTold = true;
+        show('Your phone is at a different angle than your goal video', 'Turn it to match, or some checks will be skipped.', 'warn');
+        say('Your phone is at a different angle than your goal video.');
+        holdUntil = t + 4;
+        return;
+      }
+      if (!stanceChecks.length) return;
+      const act = w.act.toLowerCase();
+      if (stanceState === 'fix' && !r.faults.some((f) => f.id === stanceFault.id && f.side === stanceFault.side)) {
+        stanceState = 'done';
+        show(`That’s it. Now ${act}`, '', 'good'); say(`That's it. Now ${act}.`);
+      } else if (stanceState === 'wait') {
+        const [top] = r.faults;
+        if (top) {
+          stanceState = 'fix'; stanceFault = top;
+          show(tell(top).cue, tell(top).title); say(tell(top).cue);
+        } else if (r.matches.length) {
+          stanceState = 'done';
+          show('Good stance', '', 'good');
+          if (!praised) say('Good stance.');
+          praised = true;
+        }
+      }
+    }
+
+    async function onRep({ rep, frames }, t) {
+      const n = ++practice.count, result = pose.model === 'lite' ? { ...rep, lite: true } : rep;
+      const end = p.count > 0 && n >= p.count;
+      stanceState = 'wait'; stanceFault = null; stanceHits = 0;
+      holdUntil = t + 5;
+      let score = null, words = '';
+      if (goal) {
+        const judged = judge({ analysis: result }, goal);
+        const call = callOut(judged, focus, only);
+        practice.results.push(judged);
+        focus = call.focus;
+        score = judged.score;
+        words = call.say;
+        if (!end) say(words);
+        show(call.say, call.fault ? tell(call.fault).title : '', call.tone === 'fix' ? '' : 'good');
+      } else {
+        if (!end) say('Got it.');
+        show(`${w.act} ${n} recorded`, 'Open it to make it your goal.', 'good');
+      }
+      count();
+      const chip = h('span.chip', {}, score == null ? `${n}` : `${score}%`);
+      chips.prepend(chip);
+      const keep = keepRep(result, frames, { width: shot.width, height: shot.height }).then((id) => {
+        chip.replaceWith(h('a.chip', { href: `#rep-${id}`, 'aria-label': `Review ${w.rep} ${n}` }, chip.textContent));
+      }, (e) => { console.error(e); toast(`${w.act} ${n} could not be saved. This device may be out of space.`); });
+      practice.saving.push(keep);
+      if (end) { running = false; setTimeout(() => finish(words), 600); }
+    }
+
+    next();
+  }
+
+  async function keepRep(result, frames, size) {
+    await Promise.all(frames.map((f) => f.picture));
+    const good = frames.filter((f) => f.jpeg).map(({ t, p: a, w: b, jpeg }) => ({ t, p: a, w: b, jpeg }));
+    if (!practice.saved) {
+      practice.saved = true;
+      await put({ id: practice.id, kind: 'session', player: who.id, sport, move, goal: goal?.id ?? null, target: p.count, ...(only ? { only } : {}), created: Date.now() });
+    }
+    const clip = await packClip({ kind: 'rep', side, source: 'live', clip: { ...size, frames: good }, result });
+    await save({ ...clip, player: who.id, session: practice.id, ...(goal ? { goal: goal.id } : {}) });
+    return clip.id;
+  }
+
+  showIntro();
+  return { el, dark: true, leave: () => { gone = true; running = false; stopCamera(); if (!practice.talking) hush(); } };
+}

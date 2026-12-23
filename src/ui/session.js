@@ -1,0 +1,46 @@
+import { h, plural, topBar, when } from './dom.js';
+import { clips, goalFor, goalOf, judge, list, player, players } from '../store.js';
+import { MOVES, goalName, moveOf } from '../analysis/moves.js';
+import { checkById } from '../analysis/checks.js';
+import { aimed, summarize } from '../analysis/practice.js';
+import { tell } from '../analysis/compare.js';
+import { repList } from './home.js';
+
+/** How one practice went. */
+export async function session(id) {
+  const rows = await list(), s = rows.find((r) => r.id === id && r.kind === 'session');
+  const gone = () => ({ el: h('section.page', {}, topBar('Practice'), h('p', {}, 'There is nothing left from this practice.'), h('a.button.main', { href: '#home' }, 'Back to start')) });
+  if (!s) return gone();
+  const who = (await players()).find((p) => p.id === s.player) ?? await player();
+  const [goals, now] = await Promise.all([clips('goal', s.sport, who), goalFor(s.sport, who)]);
+  const reps = rows.filter((r) => r.kind === 'rep' && r.session === id).sort((a, b) => a.created - b.created);
+  if (!reps.length) return gone();
+  const w = MOVES[s.move], goal = goalOf({ ...reps[0], goal: s.goal }, goals, now);
+  const parts = [topBar(`Practice, ${when(s.created)}`)];
+  if (goal) {
+    const results = reps.map((r) => judge(r, goal)), sum = summarize(results);
+    parts.push(h('div.verdict.first', {}, h('b', {}, String(sum.count)), h('span', {}, sum.count === 1 ? w.rep : w.reps), ...(sum.score != null ? [h('b', {}, `${sum.score}%`), h('span', {}, 'average match')] : [])));
+    if (goals.length > 1) parts.push(h('p.small', {}, `Compared with your goal “${goalName(goal)}”`));
+    const notes = [];
+    if (s.only) {
+      const { good, seen } = aimed(results, s.only);
+      notes.push(h('section', {}, h('h2', {}, `You worked on: ${checkById[s.only].label.toLowerCase()}`), h('p', {}, seen ? `It matched your goal in ${good} of ${seen}.` : 'It could not be seen well enough to judge this time.')));
+    }
+    if (sum.better.length) {
+      notes.push(h('section', {}, h('h2', {}, 'What got better'), h('ul.better', {}, sum.better.map((b) => h('li', {}, h('strong', {}, b.check.label),
+        `: ${tell(b).title.toLowerCase()} went from ${b.before} of the first ${b.half} ${w.reps} to ${b.after || 'none'} of the last ${b.half}.`)))));
+    }
+    if (sum.next) {
+      const t = tell(sum.next);
+      notes.push(h('article', {}, h('span.flag', {}, 'Work on this next'), h('h2', {}, t.title), h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix)));
+    } else notes.push(h('section', {}, h('h2', {}, 'Nothing kept going wrong'), h('p', {}, 'Your last ones matched your goal. Try it at full speed, or against live pitching.')));
+    const best = reps[sum.best];
+    if (best && !best.light && sum.count > 1) notes.push(h('section', {}, h('h2', {}, `Your best ${w.rep}`), repList([best], goals, now)));
+    parts.push(h('div.notes', {}, notes));
+  } else {
+    parts.push(h('p', {}, `${plural(reps.length, w.rep, w.reps)} recorded. Open your best one and make it your goal, or add a video of someone else.`));
+  }
+  parts.push(h('section', {}, h('h2', {}, `Every ${w.rep}`), repList([...reps].reverse(), goals, now, 30)),
+    h('div.row', {}, h('a.button.plain', { href: '#home' }, 'Done'), goal && h('a.button.plain', { href: '#progress' }, 'See your progress'), h('a.button.main', { href: '#live' }, 'Go again')));
+  return { el: h('section.page.session', {}, parts) };
+}
