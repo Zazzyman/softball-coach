@@ -8,6 +8,10 @@ import { coach } from './ui/coach.js';
 import { progress } from './ui/progress.js';
 import { session } from './ui/session.js';
 import { keep } from './ui/keep.js';
+import { plan } from './ui/plan.js';
+import { speed } from './ui/speed.js';
+import { then } from './ui/then.js';
+import { gift, hi } from './ui/gift.js';
 import { h } from './ui/dom.js';
 import { list } from './store.js';
 
@@ -26,6 +30,11 @@ const screens = {
   progress,
   session: (id) => session(id),
   backup: keep,
+  plan,
+  speed,
+  then,
+  gift,
+  hi,
 };
 
 async function show() {

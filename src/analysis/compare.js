@@ -6,6 +6,9 @@ export const VIEW_LIMIT = 30; // degrees between camera angles before it matters
 // The faster tracking lands up to about twice as far from the exact one as two
 // exact readings land from each other, so with it only clear faults count.
 const ROUGH = 1.8;
+// The app's own drawn swing and pitch are a place to start, not one real player's
+// form, so only clear differences from them count, and timing not at all.
+const BASIC = 1.5;
 
 /**
  * Compares a swing or pitch with the goal. Both are results of an analyzer in
@@ -19,14 +22,14 @@ export function compare(mine, goal, checks = CHECKS[mine.sport]) {
   let sum = 0, weights = 0;
   for (const check of checks) {
     const m = mine.metrics[check.id], g = goal.metrics[check.id];
-    if (!m || !g || (rough && check.fine)) continue;
+    if (!m || !g || (rough && check.fine) || (goal.basic && check.timing)) continue;
     const item = { id: check.id, check, mine: m.value, goal: g.value };
     const confidence = Math.min(m.confidence, g.confidence);
     if (confidence < MIN_CONFIDENCE) { skipped.push({ ...item, reason: 'hidden' }); continue; }
     if (viewOff && check.flat) { skipped.push({ ...item, reason: 'angle' }); continue; }
     const delta = check.circular ? turn(m.value, g.value) : m.value - g.value;
     // Times can only be told apart by whole frames, however good the player is.
-    const tol = (check.timing ? Math.max(check.tol, 1000 / mine.fps + 1000 / goal.fps) : check.tol) * (rough ? ROUGH : 1);
+    const tol = (check.timing ? Math.max(check.tol, 1000 / mine.fps + 1000 / goal.fps) : check.tol) * Math.max(rough ? ROUGH : 1, goal.basic ? BASIC : 1);
     const off = Math.abs(delta) / tol;
     const side = delta > 0 ? 'high' : 'low';
     Object.assign(item, { delta, off, side });

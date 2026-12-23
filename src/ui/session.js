@@ -2,7 +2,7 @@ import { h, plural, topBar, when } from './dom.js';
 import { clips, goalFor, goalOf, judge, list, player, players } from '../store.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { checkById } from '../analysis/checks.js';
-import { aimed, summarize } from '../analysis/practice.js';
+import { aimed, milestone, summarize } from '../analysis/practice.js';
 import { tell } from '../analysis/compare.js';
 import { repList } from './home.js';
 
@@ -22,6 +22,12 @@ export async function session(id) {
     parts.push(h('div.verdict.first', {}, h('b', {}, String(sum.count)), h('span', {}, sum.count === 1 ? w.rep : w.reps), ...(sum.score != null ? [h('b', {}, `${sum.score}%`), h('span', {}, 'average match')] : [])));
     if (goals.length > 1) parts.push(h('p.small', {}, `Compared with your goal “${goalName(goal)}”`));
     const notes = [];
+    // Something to be proud of, where there is something.
+    const before = rows.filter((r) => r.kind === 'rep' && r.player === who.id && moveOf(r) === s.move && r.created < reps[0].created);
+    const round = milestone(before.length, before.length + reps.length), high = Math.max(...results.map((r) => r.score ?? 0));
+    const earlier = before.filter((r) => goalOf(r, goals, now)?.id === goal.id).map((r) => judge(r, goal).score ?? 0);
+    const proud = [round && `That makes ${round} ${w.reps} with your coach.`, earlier.length >= 5 && high > Math.max(...earlier) && `${high}% is your best match with this goal so far.`].filter(Boolean);
+    if (proud.length) notes.push(h('p.proud', {}, proud.join(' ')));
     if (s.only) {
       const { good, seen } = aimed(results, s.only);
       notes.push(h('section', {}, h('h2', {}, `You worked on: ${checkById[s.only].label.toLowerCase()}`), h('p', {}, seen ? `It matched your goal in ${good} of ${seen}.` : 'It could not be seen well enough to judge this time.')));

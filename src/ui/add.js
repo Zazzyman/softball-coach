@@ -6,8 +6,11 @@ import { Track } from '../analysis/track.js';
 import { KEY_MOMENT } from '../analysis/checks.js';
 import { clips, goalFor, newId, player, prefs, save, sideFor } from '../store.js';
 import { ClipView, frameAt } from './figure.js';
+import { basicButton } from './basics.js';
 
 const SPAN = 12; // seconds of a long video that are read in one go
+
+export const OLD = 'This phone’s software is too old for the body tracking. Update it, on an iPhone to iOS 16.4 or newer, then try again.';
 
 export const PROBLEMS = {
   'no-player': 'No player was found. Zoom in on them, or pick a video where the whole body shows.',
@@ -29,6 +32,7 @@ export async function add(kind, over) {
   // A new goal starts out as the first kind this player has no goal for yet.
   const start = old ?? (isGoal ? null : now);
   let [name, move] = start ? [goalName(start), moveOf(start)] : isGoal ? KINDS[sport].find(([n]) => !goals.some((g) => goalName(g) === n)) ?? KINDS[sport][0] : KINDS[sport][0];
+  if (old?.analysis.basic) name = freeName(KINDS[sport][0][0], goals); // a real video takes its place
   let w = MOVES[move];
   let side = sideFor(sport, who), video = null, crop = { ...FULL }, stop = null, gone = false, slow;
   const body = h('div.add-body');
@@ -72,6 +76,10 @@ export async function add(kind, over) {
         h('li', {}, 'Filmed from the side, with the whole body in the picture'),
         h('li', {}, `One clear ${w.rep}; slow motion is fine`),
         h('li', {}, 'As close as possible to how you will film yourself')),
+      isGoal && h('details.more', {}, h('summary', {}, `Where do I find a good ${w.rep}?`),
+        h('p', {}, `Film a teammate or your own best one. For a player you saw online, play the ${w.rep} full screen and record your screen, then choose that recording here. Slow-motion clips from the side work best.`)),
+      isGoal && !over && !goals.some((g) => g.analysis.basic) && h('div.panel', {}, h('h2', {}, 'No video yet?'),
+        h('p', {}, `The app can draw a simple, sound ${MOVES[sport].rep} to start with. Swap it for a real one any time.`), basicButton(sport, who, () => { location.hash = '#home'; })),
     ].filter(Boolean));
   }
 
@@ -164,7 +172,7 @@ export async function add(kind, over) {
     } catch (e) {
       if (e.name === 'AbortError' || gone) return;
       console.error(e);
-      frameStep(e.name === 'CoachLoadError'
+      frameStep(e.old ? OLD : e.name === 'CoachLoadError'
         ? 'Your video is fine, but the coach’s body tracking did not load. Check your connection and try again.'
         : 'The video could not be read all the way. Try again, or try a shorter one.');
     }
@@ -274,7 +282,7 @@ async function thumb(blob, p) {
 }
 
 /** Frames per second of a video, measured by playing a moment of it. */
-async function sourceRate(video) {
+export async function sourceRate(video) {
   if (!video.requestVideoFrameCallback) return 30;
   const times = [];
   await seek(video, Math.min(0.1, video.duration / 4));

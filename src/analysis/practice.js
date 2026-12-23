@@ -74,3 +74,37 @@ export function trends(list, most = 4) {
   return [...total].filter(([, v]) => v.times >= 2).sort((a, b) => b[1].times - a[1].times).slice(0, most)
     .map(([k, { fault }]) => ({ id: fault.id, side: fault.side, check: fault.check, shares: list.map((p) => share(p.results, k)) }));
 }
+
+/**
+ * Which days had practice, from when each rep was made. weeks holds the last
+ * few weeks, oldest first, each seven days from Monday: { start, count, off }
+ * where off marks days still to come. inRow counts weeks with practice up to
+ * now; a week that has only just begun does not break it.
+ */
+export function practiceDays(times, weeks = 6, now = Date.now()) {
+  const count = new Map();
+  for (const t of times) { const d = +day(t); count.set(d, (count.get(d) ?? 0) + 1); }
+  const today = day(now), monday = (d, back = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) - back * 7);
+  const week = (back) => { const m = monday(today, back); return Array.from({ length: 7 }, (_, i) => { const d = +new Date(m.getFullYear(), m.getMonth(), m.getDate() + i); return { start: d, count: count.get(d) ?? 0, off: d > +today }; }); };
+  const active = (w) => w.some((d) => d.count);
+  let inRow = 0;
+  for (let back = active(week(0)) ? 0 : 1; active(week(back)); back++) inRow++;
+  return { weeks: Array.from({ length: weeks }, (_, i) => week(weeks - 1 - i)), thisWeek: week(0).filter((d) => d.count).length, inRow, total: times.length };
+}
+
+/** The round number a player just passed, going from one total to the next, or null. */
+export const milestone = (before, after) => [1000, 750, 500, 250, 100, 50, 25].find((n) => before < n && after >= n) ?? null;
+
+/**
+ * What changed between two reps, both judged against the same goal: put right,
+ * still off, and new. Only things seen in both are compared.
+ */
+export function changes(was, is) {
+  const find = (list, id) => list.find((x) => x.id === id);
+  const pair = (then, now) => ({ id: now.id, check: now.check, side: now.side, then: then.mine, mine: now.mine, goal: now.goal });
+  return {
+    fixed: was.faults.filter((f) => find(is.matches, f.id)).map((f) => ({ ...pair(f, find(is.matches, f.id)), side: f.side })),
+    still: is.faults.filter((f) => find(was.faults, f.id)).map((f) => pair(find(was.faults, f.id), f)),
+    fresh: is.faults.filter((f) => find(was.matches, f.id)).map((f) => pair(find(was.matches, f.id), f)),
+  };
+}

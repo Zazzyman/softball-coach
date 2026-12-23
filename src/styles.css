@@ -7,18 +7,15 @@
   --ball: #e6f531;              /* optic yellow, the same in both themes */
   --stitch: #c8102e;
   --on-ball: #1c1d12;
-  --bg: light-dark(#ffffff, #17180f);
-  --ink: light-dark(#1c1d12, #f4f5e6);
-  --soft: light-dark(#5b5d4a, #b3b69c);
-  --line: light-dark(#d9dbc6, #3b3d2c);
-  --field: light-dark(#f3f5dc, #23251a);
-  --alert: light-dark(#b00d27, #ff8a8f);
-  --mark: light-dark(#c8102e, #f0566b);   /* lines and bars in charts */
+  /* --mark: lines and bars in charts; --star: the edge of a starred star */
+  --bg: #ffffff; --ink: #1c1d12; --soft: #5b5d4a; --line: #d9dbc6; --field: #f3f5dc; --alert: #b00d27; --mark: #c8102e; --star: #1c1d12;
   --head: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --gutter: max(16px, 5vw);
 }
+/* Written out twice, because light-dark() is missing from iPhones before iOS 17.5. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #17180f; --ink: #f4f5e6; --soft: #b3b69c; --line: #3b3d2c; --field: #23251a; --alert: #ff8a8f; --mark: #f0566b; --star: #e6f531; } }
+:root[data-theme=dark] { color-scheme: dark; --bg: #17180f; --ink: #f4f5e6; --soft: #b3b69c; --line: #3b3d2c; --field: #23251a; --alert: #ff8a8f; --mark: #f0566b; --star: #e6f531; }
 :root[data-theme=light] { color-scheme: light; }
-:root[data-theme=dark] { color-scheme: dark; }
 
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
@@ -41,13 +38,12 @@ button.main, .button.main, button.plain, .button.plain { display: inline-flex; a
 button.main, .button.main { background: var(--ball); color: var(--on-ball); }
 button.plain, .button.plain { box-shadow: inset 0 0 0 2px currentColor; }
 .hero .button.main { background: var(--on-ball); color: var(--ball); }
-.hero .button.plain { background: var(--ball); }
+.hero .button.plain, .hero button.plain { background: var(--ball); }
 button:disabled { opacity: .65; cursor: default; }
 :focus-visible { outline: 3px solid var(--stitch); outline-offset: 3px; }
 .icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .round { display: inline-grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; color: inherit; }
-.round.on .icon { fill: var(--ball); stroke: var(--on-ball); }
-:root[data-theme=dark] .round.on .icon { stroke: var(--ball); }
+.round.on .icon { fill: var(--ball); stroke: var(--star); }
 .link { text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; font-size: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; }
 .row > * { flex: 1 1 150px; }
@@ -73,7 +69,8 @@ input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--st
 .tabs { display: inline-flex; background: var(--on-ball); border-radius: 12px; padding: 4px; margin-bottom: 8px; }
 .tabs button { color: var(--ball); padding: 0 22px; min-height: 44px; border-radius: 9px; }
 .tabs [aria-pressed=true] { background: var(--ball); color: var(--on-ball); }
-.ball { position: absolute; width: 700px; right: -190px; bottom: -400px; }
+.ball { position: absolute; width: 620px; right: -210px; bottom: -480px; }
+.hero:not(.has-goal) .hero-in { padding-bottom: 150px; } /* room for the ball under the words */
 .ball svg { display: block; width: 100%; transform: rotate(-32deg); }
 .goal-card { margin: 0; justify-self: center; width: min(100%, 380px); background: var(--on-ball); color: var(--ball); border-radius: 14px; overflow: hidden; }
 .goal-still { min-height: 220px; background: #000; }
@@ -171,6 +168,13 @@ header.bar h1 { font-size: 26px; flex: 1; }
 .cue-panel[data-tone=warn] { background: #fff; }
 .cue { font: 700 clamp(32px, 8.500vw, 60px)/1.02 var(--head); max-width: none; text-wrap: balance; }
 .cue-detail { font-weight: 600; min-height: 1.5em; }
+.cue-head { display: flex; align-items: flex-start; gap: 16px; }
+.cue-head > div { flex: 1; }
+.big-score { flex: none; font: 700 clamp(56px, 17vw, 120px)/.85 var(--head); font-variant-numeric: tabular-nums; }
+.replay { position: absolute; inset: 0; z-index: 1; background: #000; }
+.replay canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.replay .tag { position: absolute; left: 12px; bottom: 12px; background: var(--ball); color: var(--on-ball); font-weight: 600; padding: 2px 10px; border-radius: 6px; }
+.mirror .replay .tag { transform: scaleX(-1); left: auto; right: 12px; }
 .rep-chips { display: flex; gap: 6px; overflow-x: auto; }
 .rep-chips:empty { display: none; }
 .chip { flex: none; display: grid; place-items: center; min-width: 58px; min-height: 44px; padding: 0 12px; background: var(--on-ball); color: var(--ball); border-radius: 8px; font: 700 20px/1 var(--head); text-decoration: none; }
@@ -267,6 +271,56 @@ tbody th { white-space: nowrap; font-weight: 600; }
 .keep [role=status]:empty { display: none; }
 .keep [role=status] { width: 100%; }
 
+/* Help for a first visit, and the welcome */
+ol { margin: 0; padding: 0; list-style: none; }
+.steps { display: grid; gap: 12px; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+.steps li::before { content: counter(step); display: grid; place-items: center; height: 34px; border-radius: 50%; background: var(--on-ball); color: var(--ball); font: 700 20px/1 var(--head); }
+.steps li > div { padding-top: 4px; }
+.steps .icon { width: 20px; height: 20px; vertical-align: -3px; }
+.install { display: grid; gap: 18px; justify-items: start; }
+.hi .message { font: 700 26px/1.2 var(--head); overflow-wrap: anywhere; }
+.hi h1 { overflow-wrap: anywhere; }
+.hi .hero { min-height: 0; }
+.form { display: grid; gap: 18px; justify-items: start; }
+.form > * { width: 100%; }
+.form > button { width: auto; min-width: 200px; }
+
+/* Practice plan, days and timing */
+.plan-steps { display: grid; }
+.plan-steps li { padding: 16px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; justify-items: start; }
+.plan-steps label { display: flex; align-items: center; gap: 14px; min-height: 44px; font: 700 23px/1.1 var(--head); cursor: pointer; }
+.plan-steps input { width: 28px; height: 28px; margin: 0; flex: none; accent-color: var(--stitch); }
+.plan-steps p, .plan-steps button { margin-left: 42px; }
+.plan-steps :checked + strong { color: var(--soft); text-decoration: line-through; }
+.calendar { width: 100%; max-width: 560px; table-layout: fixed; }
+.calendar th, .calendar td { padding: 3px; text-align: center; border: 0; vertical-align: middle; }
+.calendar thead th { font-weight: 400; color: var(--soft); font-size: 14px; }
+.calendar tbody th { text-align: left; font-weight: 400; color: var(--soft); font-size: 14px; }
+.calendar th:first-child { width: 56px; }
+.calendar td { height: 40px; background: var(--field) content-box; font-weight: 600; }
+.calendar .on { background: var(--ball) content-box; color: var(--on-ball); }
+.calendar .off { background: none; }
+.away { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.menu-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+.menu-row > div { flex: 1; display: grid; gap: 2px; }
+.menu-row .round { width: 48px; justify-content: center; padding: 0; }
+.speed .stepper { gap: 8px; }
+.speed .stepper button.plain { min-width: 56px; padding: 8px; }
+.speed .big-label { min-width: 92px; }
+.proud { padding: 14px 18px; border-radius: 10px; background: var(--ball); color: var(--on-ball); font-weight: 600; justify-self: start; }
+.my-note { max-width: none; }
+.group { width: 100%; }
+.group article { padding: 14px 0; border-top: 1px solid var(--line); width: 100%; }
+.numbers.three { grid-template-columns: repeat(3, 1fr); }
+.pace { flex: none; min-width: 84px; min-height: 44px; }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.check input { width: 22px; height: 22px; flex: none; accent-color: var(--stitch); }
+.sound { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.sound p { flex: 1 1 200px; }
+.setup { display: grid; gap: 20px; }
+.setup-picture + .tips { margin-top: 4px; }
+
 /* Boxes on top */
 .ask { border: 0; border-radius: 16px; padding: 24px; max-width: min(420px, calc(100vw - 32px)); background: var(--bg); color: var(--ink); }
 .ask::backdrop { background: rgb(0 0 0 / .6); }
@@ -275,7 +329,7 @@ tbody th { white-space: nowrap; font-weight: 600; }
 
 @media (min-width: 760px) {
   .hero.has-goal .hero-in { grid-template-columns: 1fr minmax(0, 380px); align-items: center; }
-  .hero:not(.has-goal) .hero-in { align-content: center; }
+  .hero:not(.has-goal) .hero-in { align-content: center; padding-bottom: 36px; }
   .ball { width: 900px; right: auto; left: max(560px, calc(50vw - 40px)); bottom: -330px; }
   .how { grid-template-columns: 1fr 1fr; align-items: center; gap: 48px; }
   .habits { grid-template-columns: repeat(3, 1fr); gap: 32px; }
@@ -288,5 +342,7 @@ tbody th { white-space: nowrap; font-weight: 600; }
   .cue-panel { width: 36%; padding: 20px; }
   .live:not(:has(.live-intro:not([hidden]))) .live-bar { right: 36%; }
   .cue { font-size: 30px; }
+  .cue-head { flex-direction: column-reverse; gap: 10px; }
+  .big-score { font-size: 84px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }

@@ -1,9 +1,11 @@
 import { ask, askWhich, h, icon, iconButton, menu, toast, topBar, when } from './dom.js';
 import { batChecks, clips, goalFor, goalOf, goalsLike, judge, load, newId, player, players, prefs, remove, save, setPrefs, update } from '../store.js';
 import { compare, tell } from '../analysis/compare.js';
-import { BAT, KEY_MOMENT, PHASES, checkById } from '../analysis/checks.js';
+import { BAT, KEY_MOMENT, checkById } from '../analysis/checks.js';
 import { KINDS, MOVES, freeName, goalName, moveOf } from '../analysis/moves.js';
 import { ClipView, bounds, fitBody, frameAt, matchTime, shaped } from './figure.js';
+import { controls } from './play.js';
+import { earlier } from './then.js';
 import { shareRep } from './share.js';
 
 const SKIPPED = { hidden: 'part of the body was hidden', angle: 'the camera angles are too different' };
@@ -11,14 +13,13 @@ const SKIPPED = { hidden: 'part of the body was hidden', angle: 'the camera angl
 export async function review(id) {
   const clip = await load(id);
   if (!clip) return { el: h('section.page', {}, topBar('This one is gone'), h('p', {}, 'It may have been deleted, or saved in another browser.'), h('a.button.main', { href: '#home' }, 'Back to start')) };
-  const move = moveOf(clip), w = MOVES[move], key = KEY_MOMENT[move], phases = PHASES[move];
+  const move = moveOf(clip), w = MOVES[move], key = KEY_MOMENT[move];
   const who = (await players()).find((p) => p.id === clip.player) ?? await player();
   const [all, active] = await Promise.all([clips('goal', clip.sport, who), goalFor(clip.sport, who)]);
   const options = goalsLike(clip, all), chosen = goalOf(clip, all, active);
-  const goal = chosen && await load(chosen.id);
+  const goal = chosen && await load(chosen.id), older = await earlier(clip, who);
   const back = clip.session ? `#session-${clip.session}` : '#home', stop = new AbortController();
-  let ghost = prefs().ghost && !!goal, path = prefs().path, playing = false, now = clip.analysis.times[key], mark = [], raf = 0;
-  const speed = 0.25;
+  let ghost = prefs().ghost && !!goal, path = prefs().path;
 
   const shape = 0.8;
   const mine = new ClipView(clip, { box: shaped(bounds(clip), clip, shape) });
@@ -27,46 +28,16 @@ export async function review(id) {
   mine.canvas.setAttribute('role', 'img'); mine.canvas.setAttribute('aria-label', `Your ${w.rep}`);
   theirs?.canvas.setAttribute('role', 'img'); theirs?.canvas.setAttribute('aria-label', 'Your goal');
 
-  const first = clip.frames[0].t, last = clip.frames.at(-1).t;
-  const scrub = h('input.seam', { type: 'range', id: 'scrub', min: '0', max: String(clip.frames.length - 1), step: '1', 'aria-label': 'Frame', oninput: () => { pause(); now = clip.frames[+scrub.value].t; paint(); } });
-  const playButton = h('button.round.play', { type: 'button', 'aria-label': 'Play', onclick: () => (playing ? pause() : play()) }, icon('play'));
-  const phaseButtons = phases.map(([k, name]) => h('button', { type: 'button', onclick: () => { pause(); jump(k); } }, name));
-
-  function paint() {
-    const i = frameAt(clip, now);
-    scrub.value = String(i);
+  const play = controls(clip, (i, mark) => {
     let body = null;
     if (goal) {
-      const j = frameAt(goal, matchTime(clip.analysis, goal.analysis, now));
+      const j = frameAt(goal, matchTime(clip.analysis, goal.analysis, clip.frames[i].t));
       theirs.show(j, { mark, path: path ? batPath(goal) : null });
       if (ghost) body = fitBody(goal.frames[j].p, goal, clip.frames[i].p, clip);
     }
     mine.show(i, { mark, ghost: body, path: path ? batPath(clip) : null });
-    const { times } = clip.analysis;
-    phases.forEach(([k], n) => phaseButtons[n].setAttribute('aria-pressed', String(Math.abs(times[k] - clip.frames[i].t) < 0.017)));
-  }
-  function jump(phase, joints = mark) {
-    mark = joints;
-    now = clip.analysis.times[phase] ?? clip.analysis.times[key];
-    paint();
-  }
-  function pause() { playing = false; cancelAnimationFrame(raf); playButton.replaceChildren(icon('play')); playButton.setAttribute('aria-label', 'Play'); }
-  function play() {
-    playing = true;
-    playButton.replaceChildren(icon('pause')); playButton.setAttribute('aria-label', 'Pause');
-    if (now >= last - 0.02) now = first;
-    let was = performance.now();
-    const tick = (at) => {
-      if (!playing) return;
-      now += ((at - was) / 1000) * speed * clip.analysis.stretch;
-      was = at;
-      if (now > last) now = first;
-      paint();
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-  }
-  const step = (by) => { pause(); now = clip.frames[Math.min(clip.frames.length - 1, Math.max(0, +scrub.value + by))].t; paint(); };
+  });
+  const { pause, jump, draw: paint } = play;
 
   // --- what to fix -----------------------------------------------------------
 
@@ -101,6 +72,7 @@ export async function review(id) {
       parts.push(h('section', {}, h('h3', {}, 'Not judged this time'), ...why.map((r) => h('p', {}, `${skipped.filter((s) => s.reason === r).map((s) => s.check.label).join(', ')}: ${SKIPPED[r]}.`))));
     }
     if (clip.analysis.lite || goal.analysis.lite) parts.push(h('p.small', {}, 'This was read with the fast tracking, which is less exact, so only clear mistakes are listed.'));
+    if (goal.analysis.basic) parts.push(h('p.small', {}, `You’re comparing with the app’s basic ${w.rep}, so only clear differences are listed. With a video of a real ${w.rep} you like, the coach can be more exact.`));
     notes.replaceChildren(...parts);
   }
 
@@ -147,7 +119,7 @@ export async function review(id) {
       }
     }
     showBat();
-    if (!playing) paint();
+    if (!play.playing) paint();
   }
 
   // --- the page --------------------------------------------------------------
@@ -174,14 +146,13 @@ export async function review(id) {
     h('div.views', { class: goal ? 'views' : 'views one' },
       h('figure', {}, mine.canvas, h('figcaption', {}, 'You')),
       goal && h('figure', {}, theirs.canvas, h('figcaption', {}, 'Goal'))),
-    h('div.phases', { role: 'group', 'aria-label': 'Key moments' }, phaseButtons),
-    h('div.transport', {}, iconButton('prev', 'One frame back', () => step(-1)), playButton, iconButton('next', 'One frame on', () => step(1)), scrub),
+    play.el,
     h('div.toggles', {},
       goal && toggle('ghost', 'Goal outline on you', ghost, (v) => { ghost = v; }),
       w.bat && toggle('path', 'Bat path', path, (v) => { path = v; }),
       h('button.link', { type: 'button', onclick: async () => {
         pause();
-        const next = w.analyze(clip.frames, { side: clip.side, contact: now, slow: clip.analysis.slow });
+        const next = w.analyze(clip.frames, { side: clip.side, contact: play.now, slow: clip.analysis.slow });
         if (!next.ok) return toast(`That frame does not fit the ${w.rep}. Move closer to ${w.step}.`);
         const { events, ...analysis } = { ...next, picked: true, ...(clip.analysis.lite ? { lite: true } : {}) };
         clip.analysis = analysis;
@@ -191,27 +162,25 @@ export async function review(id) {
         toast(`${named[0].toUpperCase()}${named.slice(1)} moved to this frame.`);
       } }, `Set ${named} to this frame`)),
     goal && scoreBox, notes, w.bat && batBox,
+    h('label.field.my-note', { for: 'note' }, h('span', {}, 'Your note'),
+      h('textarea', { id: 'note', rows: 2, maxLength: 300, placeholder: `What did this ${w.rep} feel like?`, onchange: async (e) => { await update(id, { note: e.target.value.trim() || undefined }); toast('Note saved.'); } }, clip.note ?? '')),
+    older.length > 0 && h('a.button.plain', { href: `#then-${id}` }, 'See how you’ve changed'),
     h('div.row', {}, h('button.plain', { type: 'button', onclick: async () => {
       const name0 = chosen ? goalName(chosen) : KINDS[clip.sport].find(([, m]) => m === move)[0];
       const answer = chosen ? await askWhich(`Use this ${w.rep} as your goal?`, `It can take the place of your “${name0}” goal, or be a goal of its own next to it.`, [['', 'Cancel'], ['both', 'Keep both'], ['replace', 'Replace', 'main']]) : 'both';
       if (!answer) return;
-      const { starred: _, goal: __, session: ___, name, ...copy } = clip;
+      const { starred: _, goal: __, session: ___, note: ____, name, ...copy } = clip;
       await save({ ...copy, id: answer === 'replace' ? chosen.id : newId(), kind: 'goal', name: answer === 'replace' ? name0 : freeName(name0, all), created: Date.now() });
       location.hash = '#home';
     } }, 'Make this my goal'), h('a.button.main', { href: '#live' }, 'Go again')));
 
-  const keys = (e) => {
-    if (e.target.matches?.('input, button, select') || document.querySelector('dialog')) return;
-    if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); else if (e.key === ' ') { e.preventDefault(); if (playing) pause(); else play(); }
-  };
-  addEventListener('keydown', keys);
   refresh();
   paint();
   mine.ready().catch(() => {});
   theirs?.ready().catch(() => {});
   return {
     el, shown: () => lookForBat(),
-    leave: () => { stop.abort(); pause(); removeEventListener('keydown', keys); mine.dispose(); theirs?.dispose(); },
+    leave: () => { stop.abort(); play.leave(); mine.dispose(); theirs?.dispose(); },
   };
 }
 

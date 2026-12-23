@@ -3,6 +3,7 @@ import { coachSettings, prefs, saveCoach, setPrefs } from '../store.js';
 import { backup, open } from '../backup.js';
 import { goalName } from '../analysis/moves.js';
 import { handOver } from './send.js';
+import { hosted, installHelp, installed, isApple } from './install.js';
 
 const REASONS = {
   'another kind of file': 'That is not a file from Softball coach.',
@@ -41,7 +42,6 @@ export async function keep() {
   } });
   const done = (text, href, go) => h('div.note', {}, h('p', {}, text), h('a.button.main', { href }, go));
 
-  const web = !globalThis.claude, installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   return { el: h('section.page.keep', {}, topBar('Backup and files'),
     h('section.panel.first', {}, h('h2', {}, 'Save a backup'),
       h('p', {}, 'Everything is kept in this browser on this phone only. A browser can clear it, Safari for one when you haven’t opened the app for a while. A backup file brings it all back, here or on a new phone.'),
@@ -54,7 +54,7 @@ export async function keep() {
     h('section.panel', {}, h('h2', {}, 'Open a file'),
       h('p', {}, 'A backup, or a goal, a swing or coach’s settings someone sent you. Nothing you already have is removed.'),
       h('label.button.plain', { for: 'file' }, icon('film'), 'Choose the file'), input, note),
-    web && !installed && h('section.panel', {}, h('h2', {}, 'Keep it on your Home Screen'),
-      h('p', {}, 'In Safari, tap Share, then Add to Home Screen. In Chrome, open the menu and tap Add to Home screen. The app then opens full screen and works without signal, and phones hardly ever clear it.'),
-      h('p.small', {}, 'On an iPhone the Home Screen app starts out empty. Make a backup here first, then open it there.'))) };
+    !hosted() && !installed() && h('section.panel', {}, h('h2', {}, 'Keep it on your Home Screen'),
+      h('p', {}, 'The app then opens full screen and works without signal, and phones hardly ever clear it.'), installHelp(),
+      isApple() && h('p.small', {}, 'The Home Screen app starts out empty. Make a backup here first, then open it there.'))) };
 }

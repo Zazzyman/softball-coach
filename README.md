@@ -8,16 +8,28 @@ rep frame by frame next to your goal, with a drill for each thing to fix.
 
 Everything runs on the phone itself. Videos are never uploaded.
 
+- **Basic swing and pitch.** No goal video yet? The app draws a simple, sound one
+  to start with.
+- **Instant replay.** After each rep the score fills the screen, big enough to read
+  from the plate, and the rep plays again in slow motion.
 - **Players and goals.** Each player has their own goals, history and handedness,
   with separate goals for a full swing, slap and bunt, or for each pitch.
 - **Practices.** Pick a number of reps and, if you like, one thing to work on. At
   the end the coach says what got better and what is next.
 - **Progress.** How close you get to the goal and how often each problem shows, by
   day or by week.
+- **Then and now.** Any rep next to an older one, with what was fixed since. The
+  very first video of each move is always kept.
+- **Today's practice.** A warm-up, drills for what keeps going wrong, and reps with
+  the coach on just that.
+- **Speed and time.** The speed of a pitch, or a run to first, from an ordinary
+  video in which you mark two moments.
 - **Coach's settings.** Reword the tips, change how strict each check is, or turn
   off what you don't teach. Send the settings to other phones as a file.
 - **Sending.** A slow-motion video or a picture with the tips on it, or a file that
   opens in someone else's app.
+- **A link for someone.** It opens the app with a welcome in their name. The words
+  travel in the part of the link that browsers never send to a server.
 - **Backup.** Everything in one file, to bring back later or on another phone.
 
 ## Try it
@@ -41,7 +53,8 @@ For any other static https host, `npm run build` puts just the files it needs in
 `dist/`.
 
 Safari or Chrome can then add it to the home screen, and it opens without signal
-after the first visit.
+after the first visit. For practice with no signal, download the body tracking once
+from the start page. iPhones need iOS 16.4 or newer.
 
 ## How it works
 
@@ -78,8 +91,13 @@ so that progress goes back all the way.
   and can be corrected on the review screen.
 - **Slaps and bunts** have been tried with the simulated player only, not yet on
   real videos.
-- It compares you with your goal video. It does not know whether that is the
-  right swing for you.
+- It compares you with your goal. It does not know whether that is the right swing
+  for you.
+- The **basic swing and pitch** are arithmetic, not a real player
+  (`src/analysis/model.js`). Good players differ from them, so only clear
+  differences are mentioned and timing is left out.
+- **Pitch speed** is an average over the way to the plate and depends on the two
+  moments you mark. The app shows how far off one picture either way would be.
 - Both videos should be filmed from the side, at about the same angle. If the
   angles are more than 30° apart, the checks that would be wrong are left out.
 - Hands move fast. At 30 pictures a second a swing is about five frames, so timing
@@ -100,6 +118,6 @@ License 1.1). `npm run setup` renews them.
 - `@mediapipe/tasks-vision` is pinned to 0.10.35 on purpose. From 1.0 on, the
   library sends usage logs to Google. The page's security policy also blocks
   requests to any other host.
-- The tests use a simulated player (`tests/player.mjs`) with known body angles:
+- The tests use a simulated player (`src/analysis/model.js`) with known body angles:
   one mistake is put in, and the coach has to name that one.
 - Add `?delegate=cpu` to the address to run tracking without the graphics chip.

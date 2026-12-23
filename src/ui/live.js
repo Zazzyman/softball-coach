@@ -1,14 +1,14 @@
 import { choice, h, icon, iconButton, plural, select, toast } from './dom.js';
-import { checksFor, goalFor, judge, newId, player, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
+import { checksFor, clips, goalFor, judge, newId, player, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
 import { loadPose } from '../pose/landmarker.js';
 import { PICTURE, toJpeg } from '../pose/extract.js';
 import { Watcher, framing } from '../live/watcher.js';
 import { callOut, compare, tell } from '../analysis/compare.js';
-import { checkById } from '../analysis/checks.js';
+import { KEY_MOMENT, checkById } from '../analysis/checks.js';
 import { KINDS, MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { aimed, spoken, summarize } from '../analysis/practice.js';
-import { drawBody } from './figure.js';
-import { packClip } from './add.js';
+import { ClipView, bounds, drawBody, shaped } from './figure.js';
+import { OLD, packClip } from './add.js';
 import { hush, speak, wake } from '../voice.js';
 import { setupPicture } from './art.js';
 
@@ -23,7 +23,7 @@ const FRAMING = {
 export async function live() {
   let p = prefs();
   const { sport } = p, who = await player(), side = sideFor(sport, who);
-  const goal = await goalFor(sport, who);
+  const goal = await goalFor(sport, who), seasoned = (await clips('rep', sport, who)).length > 0;
   let move = goal ? moveOf(goal) : sport, w = MOVES[move], checks = checksFor(move);
   let only = checks.some((c) => c.id === who.focus?.[move]) ? who.focus[move] : null;
   let stream = null, running = false, gone = false, lock = null;
@@ -36,7 +36,9 @@ export async function live() {
   const cue = h('p.cue', { role: 'status' }), detail = h('p.cue-detail');
   const chips = h('div.rep-chips', { 'aria-label': `This session’s ${w.reps}` });
   const tally = h('p.tally');
-  const panel = h('div.cue-panel', { hidden: true }, cue, detail, tally, chips);
+  const mark = h('b.big-score', { hidden: true });
+  const panel = h('div.cue-panel', { hidden: true }, h('div.cue-head', {}, h('div', {}, cue, detail), mark), tally, chips);
+  const again = h('div.replay', { hidden: true });
   const rate = h('span.rate');
   const voiceButton = iconButton(p.voice ? 'sound' : 'mute', p.voice ? 'Turn the voice off' : 'Turn the voice on', () => {
     p = setPrefs({ voice: !p.voice });
@@ -49,7 +51,7 @@ export async function live() {
     if (running) await openCamera().catch(problem);
   });
   const intro = h('div.live-intro');
-  const el = h('section.live', {}, h('div.live-view', {}, video, over),
+  const el = h('section.live', {}, h('div.live-view', {}, video, over, again),
     h('header.live-bar', {}, h('button.round', { type: 'button', 'aria-label': 'Finish', onclick: () => finish() }, icon('back')), h('strong', {}, goal ? goalName(goal) : sport === 'hitting' ? 'Hitting' : 'Pitching'), rate, voiceButton, flipButton),
     panel, intro);
 
@@ -63,17 +65,20 @@ export async function live() {
     intro.replaceChildren(...[
       h('h1', {}, 'Set up your phone'),
       message && h('p.problem', { role: 'alert' }, message),
-      setupPicture(sport),
-      h('ul.tips', {},
+      // Someone who has done this before only needs the reminder at hand.
+      h(seasoned ? 'details.more' : 'div.setup', {}, seasoned && h('summary', {}, 'Where to put your phone'), setupPicture(sport), h('ul.tips', {},
         h('li', {}, sport === 'hitting' ? 'Across the plate from you, facing your chest' : 'On your throwing-arm side, level with you'),
         h('li', {}, 'Waist high, leaning on something steady'),
         h('li', {}, 'Your whole body in the picture, feet included'),
-        h('li', {}, 'Only you in the picture, and out of the way of the ball')),
+        h('li', {}, 'Only you in the picture, and out of the way of the ball'))),
       !goal && h('p.note', {}, `You have no goal video yet, so your ${w.reps} will be recorded but not coached. Your best one can become your goal.`),
       !goal && sport === 'hitting' && select('kind', 'What are you practicing?', KINDS.hitting.map(([name, m]) => [m, name]), move, (m) => { move = m; w = MOVES[m]; checks = checksFor(m); showIntro(); }),
       goal && select('focus', 'What to work on', [[null, 'Let the coach pick'], ...checks.map((c) => [c.id, c.label])], only, (id) => { only = id; update(who.id, { focus: { ...who.focus, [move]: id ?? undefined } }); }),
       choice('count', `How many ${w.reps}?`, [[0, 'No limit'], [5, '5'], [10, '10'], [20, '20']], p.count, (n) => { p = setPrefs({ count: n }); }),
+      h('div.sound', {}, h('button.plain', { type: 'button', onclick: () => { p = setPrefs({ voice: true }); wake('This is your coach. Can you hear me from the plate?'); } }, icon('sound'), 'Test the voice'),
+        h('p.small', {}, 'Can’t hear it? Turn silent mode off and the volume up.')),
       start,
+      h('label.check', {}, h('input', { type: 'checkbox', id: 'replay', checked: p.replay, onchange: (e) => { p = setPrefs({ replay: e.target.checked }); } }), h('span', {}, `Show each ${w.rep} again in slow motion`)),
       h('details.more', {}, h('summary', {}, 'Camera slow or jumpy?'),
         choice('tracking', 'Body tracking', [['auto', 'Automatic'], ['full', 'Exact'], ['lite', 'Fast']], p.tracking, (v) => { p = setPrefs({ tracking: v, slowPhone: false }); }),
         h('p.small', {}, 'Fast tracking keeps up with quick hands on older phones, but it is less exact, so the coach only mentions clear mistakes. Automatic switches to it when your phone needs it.')),
@@ -107,7 +112,7 @@ export async function live() {
       ? hosted ? 'The camera did not start. If you just chose Allow, try once more. The Claude app cannot use the camera, so there you need to open this page in Safari or Chrome.' : 'The camera is blocked for this page. Allow it in your browser’s settings for this site, then try again.'
       : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No camera was found on this device. You can still check a video from the start page.'
         : e.name === 'NotReadableError' ? 'Another app is using the camera. Close it, then try again.'
-          : !navigator.mediaDevices ? 'This browser gives no access to the camera. Open the page over https in Safari or Chrome.'
+          : e.old ? OLD : !navigator.mediaDevices ? 'This browser gives no access to the camera. Open the page over https in Safari or Chrome.'
             : e.name === 'CoachLoadError' ? 'The coach’s body tracking did not load. Check your connection and try again.'
               : 'The coach could not start. Try again.');
   }
@@ -127,6 +132,40 @@ export async function live() {
     stream.getVideoTracks()[0].addEventListener('ended', () => { if (running) showIntro('The camera stopped. Turn it on again to go on.'); });
     await video.play();
     lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  }
+
+  // Phones let the screen lock again once the page has been out of sight.
+  const seen = async () => {
+    if (document.visibilityState !== 'visible' || !running) return;
+    if (stream?.getVideoTracks()[0]?.readyState !== 'live') return showIntro('The camera stopped while you were away. Turn it on again to go on.');
+    video.play().catch(() => {});
+    lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  };
+  document.addEventListener('visibilitychange', seen);
+
+  /** Plays the last rep once, slowly, over the camera picture. */
+  let replaying = 0;
+  async function replay(result, frames, size, rings) {
+    const mine = ++replaying;
+    await Promise.all(frames.map((f) => f.picture));
+    const { times } = result, from = times[KEY_MOMENT[result.sport]] - 0.7, to = times.finish + 0.15;
+    const clip = { ...size, analysis: result, frames: frames.filter((f) => f.jpeg && f.t >= from && f.t <= to) };
+    if (clip.frames.length < 4) return;
+    const view = new ClipView(clip, { box: shaped(bounds(clip), clip, Math.max(0.6, el.clientWidth / Math.max(1, over.clientHeight))) });
+    await view.ready();
+    const stop = () => { if (mine === replaying) again.hidden = true; view.dispose(); };
+    if (gone || !running || mine !== replaying) return stop();
+    again.replaceChildren(view.canvas, h('span.tag', {}, 'Replay'));
+    again.hidden = false;
+    let i = 0, due = performance.now();
+    const tick = (at) => {
+      if (gone || !running || mine !== replaying) return stop();
+      while (i < clip.frames.length - 1 && at >= due) { due += ((clip.frames[i + 1].t - clip.frames[i].t) * 1000) / 0.3; i++; }
+      view.show(i, { mark: rings });
+      if (i === clip.frames.length - 1 && at >= due + 500) return stop();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 
   function stopCamera() {
@@ -167,10 +206,12 @@ export async function live() {
     let stanceState = 'wait', stanceFault = null, stanceHits = 0, stanceAt = 0, angleTold = false, praised = false;
     const pace = [], work = [];
 
-    const show = (text, more = '', tone = '') => {
+    const show = (text, more = '', tone = '', score = null) => {
       if (cue.textContent !== text) cue.textContent = text;
       if (detail.textContent !== more) detail.textContent = more;
       panel.dataset.tone = tone;
+      mark.hidden = score == null;
+      if (score != null) mark.textContent = `${score}%`;
     };
     const idle = () => show(w.ready, !goal ? 'Recording only: no goal video yet' : only ? `Working on: ${checkById[only].label.toLowerCase()}` : '');
     const count = () => { tally.textContent = p.count ? `${practice.count} of ${p.count}` : ''; };
@@ -237,7 +278,7 @@ export async function live() {
       }
       if (pace.length === 40) {
         const fps = Math.round(pace.length / pace.reduce((a, b) => a + b, 0));
-        rate.textContent = fps < 15 ? `${fps} fps, too slow for fast ${w.reps}` : `${fps} fps`;
+        rate.textContent = fps < 15 ? `Too slow for fast ${w.reps}` : '';
         rate.classList.toggle('warn', fps < 15);
       }
     }
@@ -261,8 +302,9 @@ export async function live() {
       const r = compare({ sport: move, lite: pose.model === 'lite', ...s }, goal.analysis, stanceChecks);
       if (r.viewOff && !angleTold) {
         angleTold = true;
-        show('Your phone is at a different angle than your goal video', 'Turn it to match, or some checks will be skipped.', 'warn');
-        say('Your phone is at a different angle than your goal video.');
+        const basic = goal.analysis.basic;
+        show(basic ? 'Your phone is not straight across from you' : 'Your phone is at a different angle than your goal video', basic ? 'Move it level with you, or some checks will be skipped.' : 'Turn it to match, or some checks will be skipped.', 'warn');
+        say(basic ? 'Your phone is not straight across from you.' : 'Your phone is at a different angle than your goal video.');
         holdUntil = t + 4;
         return;
       }
@@ -290,16 +332,17 @@ export async function live() {
       const end = p.count > 0 && n >= p.count;
       stanceState = 'wait'; stanceFault = null; stanceHits = 0;
       holdUntil = t + 5;
-      let score = null, words = '';
+      let score = null, words = '', rings = [];
       if (goal) {
         const judged = judge({ analysis: result }, goal);
         const call = callOut(judged, focus, only);
         practice.results.push(judged);
         focus = call.focus;
         score = judged.score;
+        if (call.fault) rings = tell(call.fault).joints;
         words = call.say;
         if (!end) say(words);
-        show(call.say, call.fault ? tell(call.fault).title : '', call.tone === 'fix' ? '' : 'good');
+        show(call.say, call.fault ? tell(call.fault).title : '', call.tone === 'fix' ? '' : 'good', score);
       } else {
         if (!end) say('Got it.');
         show(`${w.act} ${n} recorded`, 'Open it to make it your goal.', 'good');
@@ -307,7 +350,9 @@ export async function live() {
       count();
       const chip = h('span.chip', {}, score == null ? `${n}` : `${score}%`);
       chips.prepend(chip);
-      const keep = keepRep(result, frames, { width: shot.width, height: shot.height }).then((id) => {
+      const size = { width: shot.width, height: shot.height };
+      if (p.replay && !end) replay(result, frames, size, rings).catch((e) => console.error(e));
+      const keep = keepRep(result, frames, size).then((id) => {
         chip.replaceWith(h('a.chip', { href: `#rep-${id}`, 'aria-label': `Review ${w.rep} ${n}` }, chip.textContent));
       }, (e) => { console.error(e); toast(`${w.act} ${n} could not be saved. This device may be out of space.`); });
       practice.saving.push(keep);
@@ -330,5 +375,5 @@ export async function live() {
   }
 
   showIntro();
-  return { el, dark: true, leave: () => { gone = true; running = false; stopCamera(); if (!practice.talking) hush(); } };
+  return { el, dark: true, leave: () => { gone = true; running = false; document.removeEventListener('visibilitychange', seen); stopCamera(); if (!practice.talking) hush(); } };
 }

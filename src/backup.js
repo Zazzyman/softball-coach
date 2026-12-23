@@ -10,11 +10,12 @@ const MARK = 'softball-coach';
 const FORMAT = 1;
 
 /** Packs clips by id. type: 'backup', 'goal', 'swing' or 'coach'. */
-export async function pack(type, { ids = [], onProgress = () => {}, ...rest }) {
+export async function pack(type, { ids = [], onProgress = () => {}, bare = false, ...rest }) {
   async function* files() {
     yield { name: 'softball.json', data: new TextEncoder().encode(JSON.stringify({ app: MARK, format: FORMAT, type, made: Date.now(), ...rest, clips: ids })) };
     for (const [i, id] of ids.entries()) {
       const raw = await loadRaw(id);
+      if (raw && bare) raw.meta = { ...raw.meta, note: undefined };
       if (raw) yield { name: `clips/${id}.bin`, data: freeze(raw) };
       onProgress((i + 1) / ids.length);
     }
@@ -30,7 +31,7 @@ export async function backup({ only = false, onProgress } = {}) {
   const wanted = rows.filter((r) => (r.kind === 'goal' || r.kind === 'rep') && !r.light && (!only || r.kind === 'goal' || r.starred));
   return pack('backup', {
     ids: wanted.map((r) => r.id), onProgress,
-    players: rows.filter((r) => r.kind === 'player').map(person), sessions: rows.filter((r) => r.kind === 'session'),
+    players: rows.filter((r) => r.kind === 'player').map(person), sessions: rows.filter((r) => r.kind === 'session'), speeds: rows.filter((r) => r.kind === 'speed'),
     history: rows.filter((r) => r.kind === 'rep' && (r.light || !wanted.includes(r))).map(({ thumb, bat, ...r }) => ({ ...r, light: true })),
     coach: coachSettings(), now: (await player()).id,
   });
@@ -39,7 +40,8 @@ export const packGoal = (goal) => pack('goal', { ids: [goal.id] });
 export const packCoach = () => pack('coach', { coach: coachSettings() });
 export async function packRep(rep, goal) {
   const who = (await players()).find((p) => p.id === rep.player);
-  return pack('swing', { ids: [rep.id, ...(goal ? [goal.id] : [])], players: who ? [person(who)] : [] });
+  // A player's own notes stay on their phone.
+  return pack('swing', { bare: true, ids: [rep.id, ...(goal ? [goal.id] : [])], players: who ? [person(who)] : [] });
 }
 
 /**
@@ -82,7 +84,7 @@ export async function open(blob, onProgress = () => {}) {
     onProgress((i + 1) / order.length);
   }
   if (head.type === 'backup') {
-    for (const r of [...(head.history ?? []).map((h) => cleanMeta({ ...h, light: true })), ...(head.sessions ?? []).map(cleanSession)]) {
+    for (const r of [...(head.history ?? []).map((h) => cleanMeta({ ...h, light: true })), ...(head.sessions ?? []).map(cleanSession), ...(head.speeds ?? []).map(cleanSpeed)]) {
       if (r && !there.has(r.id) && known.has(r.player)) await put(r);
     }
     if (coach && !coachSettings()) await saveCoach(coach);
@@ -142,6 +144,9 @@ function cleanPlayer(p) {
 const cleanSession = (s) => (ID.test(s?.id) && ID.test(s.player) && Number.isFinite(s.created) && MOVES[s.move]
   ? { id: s.id, kind: 'session', player: s.player, sport: MOVES[s.move].sport, move: s.move, goal: ID.test(s.goal) ? s.goal : null, target: num(s.target) ?? 0, ...(checkById[s.only] ? { only: s.only } : {}), created: s.created } : null);
 
+const cleanSpeed = (s) => (ID.test(s?.id) && ID.test(s.player) && Number.isFinite(s.created) && ['pitch', 'run'].includes(s.what) && s.seconds > 0.1 && s.seconds < 20 && s.feet > 5 && s.feet < 400
+  ? { id: s.id, kind: 'speed', player: s.player, what: s.what, seconds: s.seconds, feet: s.feet, fps: num(s.fps) ?? 30, created: s.created } : null);
+
 const cleanMetrics = (m) => Object.fromEntries(Object.entries(m ?? {}).filter(([k, v]) => checkById[k] && Number.isFinite(v?.value) && Number.isFinite(v?.confidence)).map(([k, v]) => [k, { value: v.value, confidence: v.confidence }]));
 function cleanMeta(m) {
   const a = m?.analysis;
@@ -149,12 +154,12 @@ function cleanMeta(m) {
   const analysis = {
     ok: true, sport: a.sport, side: side(a.side), dir: a.dir === -1 ? -1 : 1, facing: a.facing === -1 ? -1 : 1,
     scale: num(a.scale) ?? 0.2, slow: !!a.slow, stretch: num(a.stretch) || 1, topSpeed: num(a.topSpeed) ?? 0, fps: num(a.fps) || 30,
-    times: numbers(a.times), metrics: cleanMetrics(a.metrics), ...(Number.isFinite(a.view) ? { view: a.view } : {}), ...(a.lite ? { lite: true } : {}), ...(a.picked ? { picked: true } : {}),
+    times: numbers(a.times), metrics: cleanMetrics(a.metrics), ...(Number.isFinite(a.view) ? { view: a.view } : {}), ...(a.lite ? { lite: true } : {}), ...(a.picked ? { picked: true } : {}), ...(a.basic ? { basic: true } : {}),
   };
   return {
     id: m.id, kind: m.kind, sport: MOVES[a.sport].sport, side: side(m.side), source: m.source === 'live' ? 'live' : 'upload', created: m.created, width: m.width, height: m.height, analysis,
     player: ID.test(m.player) ? m.player : null, ...(m.kind === 'goal' ? { name: text(m.name, 40) } : {}),
-    ...(ID.test(m.goal) ? { goal: m.goal } : {}), ...(ID.test(m.session) ? { session: m.session } : {}), ...(m.starred ? { starred: true } : {}), ...(m.light ? { light: true } : {}),
+    ...(ID.test(m.goal) ? { goal: m.goal } : {}), ...(ID.test(m.session) ? { session: m.session } : {}), ...(m.starred ? { starred: true } : {}), ...(m.light ? { light: true } : {}), ...(text(m.note, 300) ? { note: text(m.note, 300) } : {}),
     ...(m.thumb instanceof ArrayBuffer ? { thumb: m.thumb } : {}),
   };
 }

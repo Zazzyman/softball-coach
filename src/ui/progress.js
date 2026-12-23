@@ -1,7 +1,7 @@
 import { day, h, plural, select, topBar } from './dom.js';
 import { clips, goalFor, goalOf, judge, list, player, prefs } from '../store.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
-import { periods, trends } from '../analysis/practice.js';
+import { periods, practiceDays, trends } from '../analysis/practice.js';
 import { tell } from '../analysis/compare.js';
 import { columns, line } from './chart.js';
 
@@ -14,7 +14,7 @@ export async function progress() {
   let redraw = () => {};
 
   function draw() {
-    if (!goal) { body.replaceChildren(h('p', {}, 'Progress is measured against a goal video. Add one first.'), h('a.button.main', { href: '#goal' }, 'Add my goal video')); return; }
+    if (!goal) { body.replaceChildren(h('p', {}, 'Progress is measured against a goal. Add one first.'), h('a.button.main', { href: '#goal' }, 'Add my goal video')); return; }
     const w = MOVES[moveOf(goal)];
     const mine = reps.filter((r) => goalOf(r, goals, active)?.id === goal.id).map((r) => ({ ...r, result: judge(r, goal) }));
     if (!mine.length) { body.replaceChildren(h('p', {}, `No ${w.reps} for this goal yet.`), h('a.button.main', { href: '#live' }, 'Start live coaching')); return; }
@@ -66,8 +66,24 @@ export async function progress() {
 
   el.append(topBar('Progress'), h('p', {}, `${who.name === 'Me' ? 'You' : who.name}, ${sport === 'hitting' ? 'hitting' : 'pitching'}`),
     ...(goals.length > 1 ? [select('goal-shown', 'Goal', goals.map((g) => [g.id, goalName(g)]), goal.id, (id) => { goal = goals.find((g) => g.id === id); draw(); })] : []), body);
+  const times = rows.filter((r) => r.kind === 'rep' && r.player === who.id && r.source === 'live').map((r) => r.created);
+  if (times.length) el.append(calendar(times));
   draw();
   let width = 0;
   const watch = new ResizeObserver(() => { if (Math.abs(body.clientWidth - width) > 2) { width = body.clientWidth; redraw(); } });
   return { el, shown: () => { redraw(); width = body.clientWidth; watch.observe(body); }, leave: () => watch.disconnect() };
+}
+
+/** In a few words, how regular practice has been. */
+export function regular(times) {
+  const { thisWeek, inRow } = practiceDays(times);
+  return `${thisWeek ? `${plural(thisWeek, 'practice day')} this week` : 'No practice yet this week'}${inRow > 1 ? `, ${inRow} weeks in a row` : ''}.`;
+}
+
+function calendar(times) {
+  const { weeks } = practiceDays(times), names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return h('section.panel.days', {}, h('h2', {}, 'Practice days'), h('p', {}, regular(times)),
+    h('div.table-box', {}, h('table.calendar', {}, h('thead', {}, h('tr', {}, h('th', {}, h('span.away', {}, 'Week of')), names.map((n) => h('th', { scope: 'col' }, n)))),
+      h('tbody', {}, weeks.map((w) => h('tr', {}, h('th', { scope: 'row' }, day(w[0].start)), w.map((d) => h('td', { class: d.count ? 'on' : d.off ? 'off' : '', title: `${day(d.start)}: ${d.count}` }, d.count ? String(d.count) : h('span.away', {}, d.off ? '' : 'none')))))))),
+    h('p.small', {}, 'The numbers are swings and pitches with the camera on. Rest days count for something too.'));
 }

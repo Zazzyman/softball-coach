@@ -2,6 +2,9 @@ import { h, icon, choice, day, menu, plural, when } from './dom.js';
 import { ball, setupPicture } from './art.js';
 import { chooseGoal, clips, coachSettings, goalFor, goalOf, judge, load, persistent, player, players, prefs, setPrefs, sideFor, update } from '../store.js';
 import { habits, tell } from '../analysis/compare.js';
+import { basicButton } from './basics.js';
+import { hosted, installHelp, installed, isApple, isPhone, offlineRow } from './install.js';
+import { regular } from './progress.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { ClipView, bounds, frameAt, shaped } from './figure.js';
 import { KEY_MOMENT } from '../analysis/checks.js';
@@ -11,7 +14,8 @@ const READY = { hitting: 'Ready to hit?', slapping: 'Ready to slap?', bunting: '
 
 export async function home() {
   const p = prefs(), { sport } = p, who = await player(), base = MOVES[sport];
-  const [everyone, goals, goal, reps, saved] = await Promise.all([players(), clips('goal', sport, who), goalFor(sport, who), clips('rep', sport, who), persistent()]);
+  const [everyone, goals, goal, every, saved, offline] = await Promise.all([players(), clips('goal', sport, who), goalFor(sport, who), clips('rep', null, who), persistent(), offlineRow()]);
+  const reps = every.filter((r) => r.sport === sport), times = every.filter((r) => r.source === 'live').map((r) => r.created);
   const move = goal ? MOVES[moveOf(goal)] : base;
   const again = async () => { const next = await home(); el.replaceWith(next.el); el = next.el; next.shown?.(); };
   // Inside claude.ai this tag adds the page's own share and comment buttons.
@@ -36,12 +40,30 @@ export async function home() {
       h('a', { href: '#goals' }, 'Goals')))))
     : h('div.hero', {}, header, ball(), h('div.hero-in', {}, h('div.hero-text', {}, tabs,
       h('h1', {}, `Show your coach the ${base.rep} you want`),
-      h('p', {}, `Add a video of a ${base.rep} you want to copy: a favorite player, a teammate, or your own best one.`),
+      h('p', {}, `Add a video of a ${base.rep} you want to copy: a favorite player, a teammate, or your own best one. No video yet? The app can draw you a basic one to start with.`),
       h('div.stack', {},
         h('a.button.main', { href: '#goal' }, icon('film'), 'Add my goal video'),
+        basicButton(sport, who, again),
         h('a.button.plain', { href: '#live' }, icon('camera'), 'Record me first')))));
 
-  let el = h('div.home', {}, hero);
+  // On a phone the Home Screen comes first: an iPhone keeps what is saved in
+  // Safari apart from the Home Screen app, so starting here would mean twice.
+  const canAdd = isPhone() && !installed() && !hosted(), fresh = !goals.length && !every.length;
+  if (canAdd && fresh && !p.askedInstall) {
+    const first = h('div.home', {}, h('div.hero', {}, h('header.top', {}, h('strong', {}, 'Softball coach')), ball(), h('div.hero-in', {}, h('div.hero-text', {},
+      h('h1', {}, 'First, put this on your Home Screen'),
+      h('p', {}, isApple() ? 'It then opens like any other app and works at a field with no signal. Do it before you start, because videos saved in Safari don’t move over.' : 'It then opens like any other app and works at a field with no signal.'),
+      installHelp(),
+      h('button.link', { type: 'button', onclick: async () => { setPrefs({ askedInstall: true }); const next = await home(); first.replaceWith(next.el); next.shown?.(); } }, 'Not now, use it in the browser')))));
+    return { el: first };
+  }
+
+  const row = (href, title, text, alert) => h('li', {}, h('a', { href }, h('div', {}, h('strong', {}, title), h('span', { class: alert ? 'alert' : '' }, text)), icon('go')));
+  let el = h('div.home', {}, hero, h('section.band', {}, h('h2', {}, 'Practice'), times.length > 0 && h('p', {}, regular(times)),
+    h('ul.menu', {},
+      goal && row('#plan', 'Today’s practice', reps.length ? 'Warm up, drill what you need most, then finish strong' : 'A warm-up and your first ten'),
+      reps.length > 0 && goal && row('#progress', 'Progress', 'Your match week by week, and your practice days'),
+      row('#speed', 'Speed and time', 'Time a pitch, or a run to first, from a video'))));
 
   if (reps.length) {
     const forGoal = goal ? reps.filter((r) => goalOf(r, goals, goal)?.id === goal.id) : [];
@@ -57,7 +79,7 @@ export async function home() {
         }))));
     }
     const watchable = reps.filter((r) => !r.light);
-    el.append(h('section.band', {}, h('div.band-head', {}, h('h2', {}, `Your ${base.reps}`), forGoal.length > 0 && h('a.button.plain', { href: '#progress' }, 'See your progress')), repList(watchable, goals, goal)));
+    el.append(h('section.band', {}, h('h2', {}, `Your ${base.reps}`), repList(watchable, goals, goal)));
   } else {
     el.append(h('section.band.how', {},
       h('div', {}, h('h2', {}, 'Where to put your phone'),
@@ -72,14 +94,16 @@ export async function home() {
   const since = p.backedUp ? `Last backup ${day(p.backedUp)}` : 'No backup yet';
   const due = (reps.length || goals.length) && Date.now() - (p.backedUp ?? 0) > 2 * WEEK;
   const settings = coachSettings(), changed = Object.values(settings?.checks ?? {}).filter((c) => c.off || c.strict || Object.keys({ ...c.low, ...c.high }).length).length;
-  const row = (href, title, text, alert) => h('li', {}, h('a', { href }, h('div', {}, h('strong', {}, title), h('span', { class: alert ? 'alert' : '' }, text)), icon('go')));
   el.append(h('section.band.settings', {},
     choice('side', plain ? (sport === 'hitting' ? 'I bat' : 'I throw') : `${who.name} ${side}`, [['R', 'Right-handed'], ['L', 'Left-handed']], sideFor(sport, who), (v) => update(who.id, { [side]: v, auto: false })),
     h('ul.menu', {},
       row('#players', 'Players', everyone.length > 1 ? everyone.map((x) => x.name).join(', ') : 'Give each player their own goals and history'),
       row('#goals', 'Goals', goals.length ? goals.map(goalName).join(', ') : `Add the ${base.reps} you want to copy`),
       row('#coach', 'Coach’s settings', changed || settings?.strict ? [settings?.strict === 'loose' ? 'Relaxed' : settings?.strict === 'strict' ? 'Strict' : '', changed && `${plural(changed, 'check')} changed`].filter(Boolean).join(', ') || 'Standard' : 'Reword tips, or turn off what you don’t teach'),
-      row('#backup', 'Backup and files', due ? `${since}. Save one so nothing gets lost` : since, due)),
+      row('#backup', 'Backup and files', due ? `${since}. Save one so nothing gets lost` : since, due),
+      offline,
+      canAdd && row('#backup', 'Put it on your Home Screen', 'Opens like any other app, even with no signal'),
+      !hosted() && row('#gift', 'Give this app to someone', 'Make a link with a welcome in their name')),
     h('p.small', {}, saved
       ? 'Your videos stay on this device. They are never uploaded, and clearing this browser’s data deletes them.'
       : 'Your videos stay on this device. This browser is not letting the app save, so they are gone when you close the page.')));

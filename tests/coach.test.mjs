@@ -7,7 +7,9 @@ import { BAT, CHECKS, PHASES, coached } from '../src/analysis/checks.js';
 import { analyzeBunting } from '../src/analysis/bunting.js';
 import { KINDS, MOVES, freeName } from '../src/analysis/moves.js';
 import { ballLeaves, barrel, batMeets, clearPath, measureBat, restingBall, steady } from '../src/analysis/bat.js';
-import { aimed, periods, spoken, summarize, trends } from '../src/analysis/practice.js';
+import { aimed, changes, milestone, periods, practiceDays, spoken, summarize, trends } from '../src/analysis/practice.js';
+import { BASICS } from '../src/analysis/model.js';
+import { mph } from '../src/analysis/speed.js';
 import { Track } from '../src/analysis/track.js';
 import { Watcher } from '../src/live/watcher.js';
 import { batter, bunter, pitcher } from './player.mjs';
@@ -362,4 +364,59 @@ test('the ball leaving the tee marks contact, a bat passing by does not', () => 
   assert.equal(ballLeaves(track, s, change((i) => (i > c + 1 ? 60 : 5))), c + 1);
   assert.equal(ballLeaves(track, s, change((i) => (i === c ? 60 : 5))), null);
   assert.equal(ballLeaves(track, s, change(() => null)), null);
+});
+
+test('the basic swing and pitch match themselves, both hands, and forgive small differences', () => {
+  for (const [move, { make }] of Object.entries(BASICS)) for (const side of ['R', 'L']) {
+    const goal = { ...MOVES[move].analyze(make(side, 45), { side }), basic: true };
+    assert.ok(goal.ok, `${move} ${side}`);
+    const same = compare(MOVES[move].analyze(make(side, 30), { side }), goal);
+    assert.deepEqual(same.faults.map((f) => f.id), [], `${move} ${side}`);
+    assert.equal(same.score, 100);
+  }
+  const goal = MOVES.hitting.analyze(BASICS.hitting.make('R', 45), { side: 'R' });
+  const near = MOVES.hitting.analyze(batter({ stance: 0.54, stride: 0.14, tall: 0.03, sink: 0.03, heel: 0.04, drop: 16, open: -8, soft: 0.12 }), { side: 'R' });
+  const bad = MOVES.hitting.analyze(batter({ stance: 0.54, stride: 0.14, tall: 0.03, sink: 0.03, heel: 0.04, drop: 26, open: -8, soft: 0.12 }), { side: 'R' });
+  const ids = (rep, g) => compare(rep, g).faults.map((f) => f.id);
+  assert.ok(ids(near, goal).includes('shoulderDrop') && !ids(near, { ...goal, basic: true }).includes('shoulderDrop'));
+  assert.ok(ids(bad, { ...goal, basic: true }).includes('shoulderDrop'), 'a clearly dropped shoulder still counts');
+  assert.ok(!compare(bad, { ...goal, basic: true }).matches.some((m) => m.check.timing), 'its timing is not a goal');
+});
+
+test('practice days are counted by week, from Monday', () => {
+  const at = (d, h = 17) => new Date(2026, 2, d, h).getTime(); // March 2026, where clocks change in many places
+  const now = at(18), r = practiceDays([at(2), at(10), at(10, 9), at(16), at(18, 8)], 4, now);
+  assert.equal(r.inRow, 3);
+  assert.equal(r.thisWeek, 2);
+  assert.deepEqual(r.weeks.map((w) => w.map((d) => d.count).join('')), ['0000000', '1000000', '0200000', '1010000']);
+  assert.ok(r.weeks.every((w) => new Date(w[0].start).getDay() === 1 && new Date(w[6].start).getDay() === 0));
+  assert.deepEqual(r.weeks.at(-1).map((d) => d.off), [false, false, false, true, true, true, true]);
+  assert.equal(practiceDays([at(10)], 4, now).inRow, 1, 'a week that has only just begun does not break it');
+  assert.equal(practiceDays([at(2)], 4, now).inRow, 0);
+  assert.equal(practiceDays([], 4, now).inRow, 0);
+});
+
+test('round numbers are noticed once', () => {
+  assert.equal(milestone(20, 24), null);
+  assert.equal(milestone(20, 25), 25);
+  assert.equal(milestone(25, 30), null);
+  assert.equal(milestone(48, 103), 100);
+});
+
+test('then and now: what was put right, what is still off and what is new', () => {
+  const read = (o) => MOVES.hitting.analyze(batter(o), { side: 'R' }), goal = read({});
+  const diff = changes(compare(read({ drop: 24 }), goal), compare(read({ stride: 0.42 }), goal));
+  assert.ok(diff.fixed.some((f) => f.id === 'shoulderDrop') && diff.fresh.some((f) => f.id === 'stride'));
+  assert.ok(!diff.still.some((f) => f.id === 'shoulderDrop'));
+  const [f] = diff.fixed.filter((x) => x.id === 'shoulderDrop');
+  assert.ok(Math.abs(f.mine - f.goal) < Math.abs(f.then - f.goal));
+  assert.ok(tell(f).title && tell(f).say(f.then).length === 2);
+  const same = compare(read({ drop: 24 }), goal);
+  assert.ok(changes(same, same).still.some((x) => x.id === 'shoulderDrop'));
+});
+
+test('pitch speed comes with a fair range', () => {
+  const m = mph({ seconds: 0.5, feet: 43, fps: 30 });
+  assert.ok(Math.abs(m.value - 54.5) < 0.1 && m.low < m.value && m.high > m.value && m.high - m.low < 8);
+  assert.ok(mph({ seconds: 0.5, feet: 43, fps: 60 }).high < m.high);
 });

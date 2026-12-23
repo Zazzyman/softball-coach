@@ -19,13 +19,18 @@ export function loadPose(onProgress = () => {}, model = 'full') {
   if (!loading.has(model)) {
     loading.set(model, create(onProgress, model).catch((e) => {
       loading.delete(model); // so that a later try starts afresh
-      throw Object.assign(new Error('The body tracking could not load', { cause: e }), { name: 'CoachLoadError' });
+      throw Object.assign(new Error('The body tracking could not load', { cause: e }), { name: 'CoachLoadError', old: e.message === 'old browser' });
     }));
   }
   return loading.get(model);
 }
 
+// The engine needs the browser's fast maths (SIMD), which iPhones have from iOS 16.4.
+const SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
+const tooOld = () => !globalThis.WebAssembly?.validate?.(SIMD);
+
 async function create(onProgress, model) {
+  if (tooOld()) throw new Error('old browser');
   const wanted = [ENGINE, MODELS[model]], total = wanted.reduce((s, d) => s + d.size, 0);
   const got = [0, 0];
   const [wasm, net] = await Promise.all(wanted.map(({ name, size }, i) => download(file(name), (n) => {

@@ -6,6 +6,7 @@ import { backup, freeze, open, pack, packCoach, packGoal, packRep, thaw } from '
 import { crc32, makeZip, openZip } from '../src/zip.js';
 import { MOVES } from '../src/analysis/moves.js';
 import { batter, pitcher } from './player.mjs';
+import { readWelcome, writeWelcome } from '../src/welcome.js';
 
 const jpeg = (n) => new Blob([Uint8Array.from({ length: 50 }, (_, i) => (i * n) % 256)]);
 function clip(o = {}) {
@@ -50,9 +51,10 @@ test('old videos are dropped but their numbers stay, starred ones are kept', asy
   for (let i = 0; i < 64; i++) await store.save({ ...base, id: store.newId(), created: t0 + i * 1000, starred: i === 0 });
   const reps = await store.clips('rep', 'hitting');
   assert.equal(reps.length, 64);
-  assert.equal(reps.filter((r) => r.light).length, 3);
-  assert.ok(!reps.at(-1).light && reps.at(-2).light && reps.at(-2).analysis.metrics.stride);
-  assert.equal(await store.load(reps.at(-2).id), null);
+  assert.equal(reps.filter((r) => r.light).length, 2);
+  // The starred one stays, and so does the very first one after it, to look back at.
+  assert.ok(!reps.at(-1).light && !reps.at(-2).light && reps.at(-3).light && reps.at(-3).analysis.metrics.stride);
+  assert.equal(await store.load(reps.at(-3).id), null);
 });
 
 test('zip files hold up, and damage is noticed', async () => {
@@ -135,4 +137,36 @@ test('coach settings travel, and only expected things get in', async () => {
   odd.analysis = { ...odd.analysis, sport: 'chess' };
   await store.save(odd);
   await assert.rejects(open(await pack('swing', { ids: [odd.id], players: [] })), /nothing/);
+});
+
+test('notes and timed pitches are in a backup, notes are not in a swing sent to someone', async () => {
+  const me = await wipe();
+  await store.put({ ...me, name: 'Sam', auto: false });
+  const goal = clip({ kind: 'goal', name: 'Basic swing' });
+  goal.analysis = { ...goal.analysis, basic: true };
+  const rep = clip({ goal: goal.id });
+  await store.save(goal); await store.save(rep);
+  await store.update(rep.id, { note: 'Felt loose' });
+  const timed = { id: store.newId(), kind: 'speed', player: me.id, what: 'pitch', seconds: 0.5, feet: 43, fps: 60, created: Date.now() };
+  await store.put(timed);
+  await store.put({ ...timed, id: store.newId(), seconds: -4 });
+  const all = await backup(), sent = await packRep((await store.clips('rep'))[0], goal);
+  await wipe();
+  await open(all);
+  const rows = await store.list();
+  assert.equal(rows.find((r) => r.id === rep.id).note, 'Felt loose');
+  assert.equal(rows.find((r) => r.id === goal.id).analysis.basic, true);
+  assert.deepEqual(rows.filter((r) => r.kind === 'speed'), [timed], 'one that cannot be right is left out');
+  await wipe();
+  await open(sent);
+  const got = (await store.list()).find((r) => r.id === rep.id);
+  assert.ok(got && !('note' in got));
+});
+
+test('a welcome link carries its words, and a damaged one is refused', () => {
+  const said = { to: 'Zoë 🥎', from: 'Coach', note: 'Swing <b>hard</b>, have fun!' };
+  assert.deepEqual(readWelcome(writeWelcome(said)), said);
+  assert.match(writeWelcome(said), /^[\w-]+$/);
+  assert.equal(readWelcome(writeWelcome({ to: '🥎'.repeat(90), from: '', note: 'x'.repeat(999) })).note.length, 200);
+  for (const bad of ['', 'x', '%%%', writeWelcome(said).slice(0, 12), btoa('{"to":1}'), btoa('[1,2,3]'), btoa('null')]) assert.equal(readWelcome(bad), null);
 });

@@ -1,4 +1,5 @@
-// Two small charts, drawn to the width they get. Values are percentages.
+// Two small charts, drawn to the width they get. Values are percentages unless
+// a chart is told otherwise.
 import { h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -10,13 +11,13 @@ const s = (tag, props, ...children) => {
 };
 
 /** Sets up an empty chart with a tooltip. Marks call tip(point, x, y) or tip(). */
-function frame(into, height, label) {
+function frame(into, height, label, unit = '%') {
   const width = Math.max(200, into.clientWidth), box = h('div.tip', { hidden: true, role: 'status' });
   const svg = s('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': label });
   const tip = (p, x, y) => {
     box.hidden = !p;
     if (!p) return;
-    box.replaceChildren(h('b', {}, `${Math.round(p.value)}%`), h('span', {}, p.full), h('span', {}, p.note));
+    box.replaceChildren(h('b', {}, `${Math.round(p.value)}${unit}`), h('span', {}, p.full), h('span', {}, p.note));
     const w = box.offsetWidth;
     Object.assign(box.style, { left: `${Math.min(width - w, Math.max(0, x - w / 2))}px`, top: `${y}px` });
   };
@@ -26,9 +27,9 @@ function frame(into, height, label) {
 }
 
 /** A place to point at, wider than the mark itself, that keys can reach too. */
-function target(svg, tip, p, x, y, w, height, on = () => {}) {
+function target(svg, tip, p, x, y, w, height, on = () => {}, unit = '%') {
   const show = () => { tip(p, x, y); on(true); };
-  const hit = s('rect', { x: x - w / 2, y: 0, width: w, height, fill: 'transparent', tabindex: 0, role: 'img', 'aria-label': `${p.full}: ${Math.round(p.value)}%, ${p.note}` });
+  const hit = s('rect', { x: x - w / 2, y: 0, width: w, height, fill: 'transparent', tabindex: 0, role: 'img', 'aria-label': `${p.full}: ${Math.round(p.value)}${unit}, ${p.note}` });
   for (const e of ['pointerenter', 'pointerdown', 'focus']) hit.addEventListener(e, show);
   for (const e of ['pointerleave', 'blur']) hit.addEventListener(e, () => { on(false); if (e === 'blur') tip(); });
   svg.append(hit);
@@ -47,19 +48,19 @@ function dates(svg, points, at, y) {
 }
 
 /** Change over time: points [{ label, full, value, note }], oldest first. */
-export function line(into, points, label) {
+export function line(into, points, label, { unit = '%', top: most = 100 } = {}) {
   const H = 210, top = 26, base = H - 30, left = 40, right = 26;
-  const { svg, width, tip } = frame(into, H, label);
-  const x = (i) => left + (i * (width - left - right)) / (points.length - 1), y = (v) => base - (v / 100) * (base - top);
-  for (const v of [0, 50, 100]) {
-    svg.append(s('line', { x1: left, x2: width, y1: y(v), y2: y(v), class: v ? 'grid' : 'axis' }), s('text', { x: left - 8, y: y(v) + 5, 'text-anchor': 'end' }, `${v}%`));
+  const { svg, width, tip } = frame(into, H, label, unit);
+  const x = (i) => left + (i * (width - left - right)) / (points.length - 1), y = (v) => base - (v / most) * (base - top);
+  for (const v of [0, most / 2, most]) {
+    svg.append(s('line', { x1: left, x2: width, y1: y(v), y2: y(v), class: v ? 'grid' : 'axis' }), s('text', { x: left - 8, y: y(v) + 5, 'text-anchor': 'end' }, `${v}${unit}`));
   }
   svg.append(s('polyline', { points: points.map((p, i) => `${x(i)},${y(p.value)}`).join(' '), class: 'line' }));
   dates(svg, points, x, H - 8);
   const dots = points.map((p, i) => s('circle', { cx: x(i), cy: y(p.value), r: 5.5, class: 'dot' }));
-  svg.append(...dots, s('text', { x: x(points.length - 1), y: y(points.at(-1).value) - 14, 'text-anchor': 'end', dx: 12, class: 'value' }, `${Math.round(points.at(-1).value)}%`));
+  svg.append(...dots, s('text', { x: x(points.length - 1), y: y(points.at(-1).value) - 14, 'text-anchor': 'end', dx: 12, class: 'value' }, `${Math.round(points.at(-1).value)}${unit}`));
   const step = (width - left - right) / (points.length - 1);
-  points.forEach((p, i) => target(svg, tip, p, x(i), y(p.value) + 14 > base - 40 ? 0 : y(p.value) + 14, Math.max(24, step), H, (on) => dots[i].setAttribute('r', on ? 8 : 5.5)));
+  points.forEach((p, i) => target(svg, tip, p, x(i), y(p.value) + 14 > base - 40 ? 0 : y(p.value) + 14, Math.max(24, step), H, (on) => dots[i].setAttribute('r', on ? 8 : 5.5), unit));
 }
 
 /** Amounts side by side: the same kind of points as bars from a base line. */

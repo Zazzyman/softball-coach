@@ -6,6 +6,7 @@
 //   goal, rep   a clip without its pictures, tied to a player
 //   player      { name, bats, throws, goals: { sport: id }, focus: { move: id } }
 //   session     one practice, tied to a player; its reps carry its id
+//   speed       a timed pitch or run to first, tied to a player
 //   coach       a coach's own settings for the checks, see analysis/checks.js
 // The 'frames' store holds the pictures and body points of each clip.
 import { BAT, CHECKS, coached } from './analysis/checks.js';
@@ -157,8 +158,11 @@ export async function save(clip) {
 
 const videos = async () => (await list()).filter((c) => c.kind === 'rep' && !c.starred && !c.light);
 async function trim() {
-  const each = new Map();
-  for (const [i, c] of (await videos()).entries()) {
+  const each = new Map(), all = await videos();
+  // The first video of each kind stays, to look back at how it all began.
+  const firsts = new Set(), seen = new Set();
+  for (const c of [...all].reverse()) { const k = `${c.player} ${moveOf(c)}`; if (!seen.has(k)) { seen.add(k); firsts.add(c.id); } }
+  for (const [i, c] of all.filter((c) => !firsts.has(c.id)).entries()) {
     const n = (each.get(c.player) ?? 0) + 1;
     each.set(c.player, n);
     if (n > KEEP_EACH || i >= KEEP_ALL) await lighten(c);
@@ -196,7 +200,7 @@ export const batChecks = () => coached(BAT, settings);
 
 // --- small settings of this device -----------------------------------------
 
-const DEFAULTS = { sport: 'hitting', voice: true, camera: 'environment', ghost: true, path: true, tracking: 'auto', count: 0 };
+const DEFAULTS = { sport: 'hitting', voice: true, camera: 'environment', ghost: true, path: true, tracking: 'auto', count: 0, replay: true, pace: 0.25 };
 export function prefs() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('softball-prefs') ?? '{}') }; } catch { return { ...DEFAULTS, ...prefs.memory }; }
 }

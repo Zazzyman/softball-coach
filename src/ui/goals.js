@@ -4,6 +4,7 @@ import { KINDS, MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { packGoal } from '../backup.js';
 import { handOver } from './send.js';
 import { thumb } from './home.js';
+import { basicButton } from './basics.js';
 
 export async function goals() {
   const { sport } = prefs(), who = await player(), el = h('section.page', {});
@@ -16,7 +17,7 @@ export async function goals() {
         : 'Keep one goal for each pitch you throw. The coach compares you with the one in use.'),
       h('ul.goals', {}, all.map((g) => h('li', {}, thumb(g),
         h('div', {}, h('h2', {}, goalName(g)),
-          h('span', {}, [kinds.includes(goalName(g)) ? '' : `Coached as a ${MOVES[moveOf(g)].rep}`, g.id === now.id ? 'In use' : ''].filter(Boolean).join('. ')),
+          h('span', {}, [g.analysis.basic ? 'Drawn by the app, to start with' : kinds.includes(goalName(g)) ? '' : `Coached as a ${MOVES[moveOf(g)].rep}`, g.id === now.id ? 'In use' : ''].filter(Boolean).join('. ')),
           h('div.links', {},
             g.id !== now.id && h('button.link', { type: 'button', onclick: async () => { await chooseGoal(g); draw(); } }, 'Use this one'),
             h('button.link', { type: 'button', onclick: async () => { const name = await askText('Rename this goal', 'Name', goalName(g), 'Save'); if (name) { await update(g.id, { name }); draw(); } } }, 'Rename'),
@@ -31,7 +32,8 @@ export async function goals() {
               toast('Goal deleted.');
               draw();
             } }, 'Delete')))))),
-      h('a.button.main', { href: '#goal' }, icon('plus'), all.length ? 'Add another goal' : 'Add my goal video'));
+      h('a.button.main', { href: '#goal' }, icon('plus'), all.length ? 'Add another goal' : 'Add my goal video'),
+      ...(all.some((g) => g.analysis.basic) ? [] : [basicButton(sport, who, draw)]));
   }
   await draw();
   return { el };
