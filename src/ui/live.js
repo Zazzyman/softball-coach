@@ -1,7 +1,7 @@
 import { choice, h, icon, iconButton, plural, select, toast } from './dom.js';
 import { checksFor, clips, goalFor, judge, newId, player, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
 import { loadPose } from '../pose/landmarker.js';
-import { PICTURE, toJpeg } from '../pose/extract.js';
+import { PICTURE, quickJpeg } from '../pose/extract.js';
 import { Watcher, framing } from '../live/watcher.js';
 import { callOut, compare, tell } from '../analysis/compare.js';
 import { KEY_MOMENT, checkById } from '../analysis/checks.js';
@@ -258,7 +258,7 @@ export async function live() {
       ctx.drawImage(video, 0, 0, width, height);
       const { p: points, w: world } = pose.detect(shot, t);
       const f = { t, p: points, w: world, jpeg: null };
-      f.picture = toJpeg(shot).then((b) => { f.jpeg = b; });
+      f.picture = quickJpeg(shot).then((b) => { f.jpeg = b; });
       if (last > 0) { pace.push(t - last); if (pace.length > 40) pace.shift(); }
       last = t;
 

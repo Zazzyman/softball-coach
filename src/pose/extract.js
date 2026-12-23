@@ -51,8 +51,25 @@ export function draw(ctx, video, crop = FULL) {
   ctx.drawImage(video, crop.x * W, crop.y * H, crop.w * W, crop.h * H, 0, 0, ctx.canvas.width, ctx.canvas.height);
 }
 
-export const toJpeg = (canvas, quality = 0.72) =>
-  new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+/** A picture of a canvas that is drawn on again right away. Null if the browser never gets to it. */
+export const quickJpeg = (canvas, quality = 0.72, patience = 5000) => new Promise((resolve) => {
+  const timer = setTimeout(() => resolve(null), patience);
+  canvas.toBlob((blob) => { clearTimeout(timer); resolve(blob); }, 'image/jpeg', quality);
+});
+
+let direct = false;
+/**
+ * The same for a canvas that waits for it. Chrome leaves toBlob until the page
+ * is idle, which can take a second for each picture. Once that shows, the older
+ * way is used instead: it holds up the page a little, but is done at once.
+ */
+export async function toJpeg(canvas, quality = 0.72) {
+  const blob = !direct && await quickJpeg(canvas, quality, 200);
+  if (blob) return blob;
+  direct = true;
+  const bytes = atob(canvas.toDataURL('image/jpeg', quality).split(',')[1]);
+  return new Blob([Uint8Array.from(bytes, (c) => c.charCodeAt(0))], { type: 'image/jpeg' });
+}
 
 /**
  * Reads pictures at a steady rate between start and end and finds the player
