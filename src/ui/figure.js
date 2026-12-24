@@ -102,7 +102,8 @@ export class ClipView {
       const blob = this.clip.frames[i].jpeg;
       this.pictures.set(i, new Promise((resolve) => {
         const img = new Image(), url = URL.createObjectURL(blob);
-        img.onload = img.onerror = () => { URL.revokeObjectURL(url); resolve(img); };
+        // One that did not open is asked for afresh the next time it is shown.
+        img.onload = img.onerror = () => { URL.revokeObjectURL(url); if (!img.naturalWidth) this.pictures.delete(i); resolve(img); };
         img.src = url;
       }));
     }

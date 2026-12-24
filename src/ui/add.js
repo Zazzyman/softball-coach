@@ -1,5 +1,5 @@
 import { askText, askWhich, choice, h, icon, iconButton, select, toast, topBar } from './dom.js';
-import { FULL, draw, extract, openVideo, pictureSize, seek, toJpeg } from '../pose/extract.js';
+import { FULL, draw, extract, openPicture, openVideo, pictureSize, seek, toJpeg } from '../pose/extract.js';
 import { loadPose } from '../pose/landmarker.js';
 import { KINDS, MOVES, freeName, goalName, moveOf } from '../analysis/moves.js';
 import { Track } from '../analysis/track.js';
@@ -264,11 +264,11 @@ export async function packClip({ kind, side, source, clip, result }) {
   const frames = clip.frames.filter((f) => f.t >= from && f.t <= to);
   const { events, ...analysis } = result; // frame numbers no longer fit once trimmed
   const key = frames[frameAt({ frames }, result.times[KEY_MOMENT[result.sport]])];
-  return { id: newId(), kind, sport: MOVES[result.sport].sport, side, source, created: Date.now(), width: clip.width, height: clip.height, analysis, thumb: await thumb(key.jpeg, key.p), frames };
+  return { id: newId(), kind, sport: MOVES[result.sport].sport, side, source, created: Date.now(), width: clip.width, height: clip.height, analysis, thumb: await thumb(key.jpeg, key.p).catch((e) => { console.error(e); return null; }), frames };
 }
 
 async function thumb(blob, p) {
-  const img = await createImageBitmap(blob);
+  const img = await openPicture(blob);
   const c = document.createElement('canvas');
   c.width = c.height = 144;
   // A square around the player.
@@ -281,6 +281,7 @@ async function thumb(blob, p) {
   }
   const x = Math.min(img.width - s, Math.max(0, cx - s / 2)), y = Math.min(img.height - s, Math.max(0, cy - s / 2));
   c.getContext('2d').drawImage(img, x, y, s, s, 0, 0, 144, 144);
+  img.close();
   return (await toJpeg(c, 0.8)).arrayBuffer();
 }
 

@@ -158,7 +158,7 @@ export async function save(clip) {
   globalThis.navigator?.storage?.persist?.().catch(() => {});
 }
 
-const videos = async () => (await list()).filter((c) => c.kind === 'rep' && !c.starred && !c.light);
+const videos = async () => (await list()).filter((c) => c.kind === 'rep' && !c.starred && !c.drawn && !c.light);
 async function trim() {
   const each = new Map(), all = await videos();
   // The first video of each kind stays, to look back at how it all began.

@@ -90,6 +90,16 @@ export const quickJpeg = (canvas, quality = 0.72, patience = 5000) => new Promis
   canvas.toBlob((blob) => { clearTimeout(timer); resolve(blob); }, 'image/jpeg', quality);
 });
 
+/** Opens a stored picture. A phone short of memory can fail at it once and manage a moment later. */
+export async function openPicture(blob) {
+  for (let left = 3; ; left--) {
+    try { return await createImageBitmap(blob); } catch (e) {
+      if (!left) throw e;
+      await new Promise((r) => { setTimeout(r, 150); });
+    }
+  }
+}
+
 let direct = false;
 /**
  * The same for a canvas that waits for it. Chrome leaves toBlob until the page

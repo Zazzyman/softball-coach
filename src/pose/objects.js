@@ -6,6 +6,7 @@ import { Track } from '../analysis/track.js';
 import { LM } from '../analysis/landmarks.js';
 import { MOVES, moveOf } from '../analysis/moves.js';
 import { file, surface } from './landmarker.js';
+import { openPicture } from './extract.js';
 
 const SIZE = 448; // pixels of the square around the player that is searched
 const KINDS = { 'baseball bat': 'bat', 'sports ball': 'ball' };
@@ -43,19 +44,20 @@ export async function readBat(clip, { side = clip.side, onProgress = () => {}, s
   try {
     for (const [n, i] of list.entries()) {
       signal?.throwIfAborted();
-      const img = await createImageBitmap(clip.frames[i].jpeg);
+      const img = await openPicture(clip.frames[i].jpeg);
       if (i >= from) pictures.set(i, img);
       const c = track.shoulders(i), side5 = scale * 5 * H, x0 = c.x * H - side5 / 2, y0 = c.y * H - side5 * 0.45, k = SIZE / side5;
       ctx.fillStyle = '#777';
       ctx.fillRect(0, 0, SIZE, SIZE);
       ctx.drawImage(img, -x0 * k, -y0 * k, img.width * k, img.height * k);
+      if (i < from) img.close();
       boxes[i] = finder.detect(canvas).detections.map(({ categories: [c0], boundingBox: b }) => ({
         kind: KINDS[c0.categoryName], s: c0.score, x: (x0 + b.originX / k) / H, y: (y0 + b.originY / k) / H, w: b.width / k / H, h: b.height / k / H,
       }));
       onProgress((n + 1) / list.length);
       if (n % 3 === 2) await new Promise((r) => setTimeout(r)); // keeps the page alive
     }
-  } finally { finder.close(); }
+  } catch (e) { for (const img of pictures.values()) img.close(); throw e; } finally { finder.close(); }
 
   const tips = steady(boxes.map((b, i) => (b ? barrel(track.hands(i), b, scale) : null)), scale);
   let ball = restingBall(track, swing, boxes);
@@ -68,6 +70,7 @@ export async function readBat(clip, { side = clip.side, onProgress = () => {}, s
       if (next) swing = next;
     }
   }
+  for (const img of pictures.values()) img.close();
   const { events, ...analysis } = swing;
   const round = (v) => Math.round(v * 1e4) / 1e4;
   return {

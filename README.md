@@ -100,7 +100,7 @@ a changed one a new name.
 `src/store.js` keeps everything in the browser, and `src/backup.js` writes and
 opens files, which are plain zips.
 
-Old videos are dropped after 60 per player, unless starred, but their numbers stay
+Old videos are dropped after 60 per player, unless starred or drawn on, but their numbers stay
 so that progress goes back all the way.
 
 ## What it cannot do
