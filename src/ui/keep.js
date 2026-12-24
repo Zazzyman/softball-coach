@@ -1,9 +1,9 @@
-import { ask, choice, day, h, icon, plural, topBar } from './dom.js';
+import { ask, choice, day, fold, h, icon, plural, topBar } from './dom.js';
 import { coachSettings, prefs, saveCoach, setPrefs } from '../store.js';
 import { backup, open } from '../backup.js';
 import { goalName } from '../analysis/moves.js';
 import { handOver } from './send.js';
-import { hosted, installHelp, installed, isApple } from './install.js';
+import { hosted, installHelp, installed, isApple, isPhone } from './install.js';
 
 const REASONS = {
   'another kind of file': 'That is not a file from Softball coach.',
@@ -42,19 +42,22 @@ export async function keep() {
   } });
   const done = (text, href, go) => h('div.note', {}, h('p', {}, text), h('a.button.main', { href }, go));
 
+  // Whoever came here for the Home Screen finds the steps already open.
+  const home = !hosted() && !installed() && fold('Put it on your Home Screen', null, installHelp(),
+    isApple() && h('p.small', {}, 'It starts out empty there. Make a backup here first, then open it there.'));
+  if (home) home.open = isPhone();
+
   return { el: h('section.page.keep', {}, topBar('Backup and files', '#more'),
     h('section.panel.first', {}, h('h2', {}, 'Save a backup'),
-      h('p', {}, 'Everything is kept in this browser on this phone only. A browser can clear it, Safari for one when you haven’t opened the app for a while. A backup file brings it all back, here or on a new phone.'),
-      choice('what', 'What to save', [['all', 'Everything'], ['few', 'Goals and starred']], 'all', (v) => { only = v === 'few'; }),
-      h('p.small', {}, 'Every video can add up to a big file. Goals and starred videos make a small one, and your progress is kept either way.'),
+      h('p', {}, 'Your videos are only on this phone, and a browser can clear them. A backup brings them back, here or on a new phone.'),
+      choice('what', 'What to save', [['all', 'Everything'], ['few', 'Just the best']], 'all', (v) => { only = v === 'few'; }),
+      h('p.small', {}, '“Just the best” saves goals and starred videos, in a smaller file.'),
       h('button.main', { type: 'button', onclick: () => handOver({
         title: 'Save a backup', name: `Softball backup ${new Date().toLocaleDateString('en-CA')}`, text: 'Keep the file somewhere safe, such as your Files app, a cloud drive or an email to yourself.',
         make: async (onProgress) => ({ blob: await backup({ only, onProgress }), ext: 'zip' }), done: () => { setPrefs({ backedUp: Date.now() }); tellLast(); },
       }) }, 'Make a backup'), last),
     h('section.panel', {}, h('h2', {}, 'Open a file'),
-      h('p', {}, 'A backup, or a goal, a swing or coach’s settings someone sent you. Nothing you already have is removed.'),
+      h('p', {}, 'A backup, or something a coach or teammate sent you.'),
       h('label.button.plain', { for: 'file' }, icon('film'), 'Choose the file'), input, note),
-    !hosted() && !installed() && h('section.panel', {}, h('h2', {}, 'Keep it on your Home Screen'),
-      h('p', {}, 'The app then opens full screen and works without signal, and phones hardly ever clear it.'), installHelp(),
-      isApple() && h('p.small', {}, 'The Home Screen app starts out empty. Make a backup here first, then open it there.'))) };
+    home) };
 }

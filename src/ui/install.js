@@ -52,9 +52,9 @@ export async function keepArt() {
 /** A menu row that says whether the app works with no signal, and sees to it. */
 export async function offlineRow() {
   if (!canKeep()) return null;
-  const done = () => h('li', {}, h('div.menu-row', {}, h('span.tile', {}, icon('signal')), h('div', {}, h('strong', {}, 'Practice without signal'), h('span', {}, 'Ready. Everything is on this phone'))));
+  const done = () => h('li', {}, h('div.menu-row', {}, h('span.tile', {}, icon('signal')), h('div', {}, h('strong', {}, 'Practice without signal'), h('span', {}, 'Ready'))));
   if (await kept()) return done();
-  const text = h('span', {}, 'Download the coach now, 31 MB. Best on Wi-Fi');
+  const text = h('span', {}, 'Tap to download, 31 MB');
   const button = h('button', { type: 'button', onclick: async () => {
     button.disabled = true;
     try {

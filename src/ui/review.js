@@ -1,19 +1,20 @@
-import { ask, askWhich, dial, h, icon, iconButton, menu, plural, toast, topBar, when } from './dom.js';
+import { ask, askWhich, dial, fold, h, icon, iconButton, menu, numbers, plural, row, toast, topBar, when } from './dom.js';
 import { batChecks, clips, goalFor, goalOf, goalsLike, judge, load, newId, player, players, prefs, remove, save, setPrefs, update } from '../store.js';
 import { compare, tell } from '../analysis/compare.js';
-import { BAT, KEY_MOMENT, checkById } from '../analysis/checks.js';
+import { BAT, KEY_MOMENT } from '../analysis/checks.js';
 import { KINDS, MOVES, freeName, goalName, moveOf } from '../analysis/moves.js';
 import { ClipView, bounds, fitBody, frameAt, matchTime, shaped } from './figure.js';
 import { controls } from './play.js';
 import { earlier } from './then.js';
 import { shareRep } from './share.js';
+import { empty } from './art.js';
 import { board, drawInk } from './ink.js';
 
 const SKIPPED = { hidden: 'part of the body was hidden', angle: 'the camera angles are too different' };
 
 export async function review(id) {
   const clip = await load(id);
-  if (!clip) return { el: h('section.page', {}, topBar('This one is gone'), h('p', {}, 'It may have been deleted, or saved in another browser.'), h('a.button.main', { href: '#home' }, 'Back to start')) };
+  if (!clip) return { el: h('section.page', {}, topBar('Video'), empty('This one is gone', 'It was deleted, or saved in another browser.', '#home', 'Back to start')) };
   const move = moveOf(clip), w = MOVES[move], key = KEY_MOMENT[move];
   const who = (await players()).find((p) => p.id === clip.player) ?? await player();
   const [all, active] = await Promise.all([clips('goal', clip.sport, who), goalFor(clip.sport, who)]);
@@ -41,7 +42,8 @@ export async function review(id) {
   });
   const { pause, jump, draw: paint } = play;
 
-  const drawings = h('div.drawings');
+  const drawings = h('div.drawings'), choices = h('div.choices', { hidden: true });
+  const more = h('button.plain', { type: 'button', 'aria-expanded': 'false', onclick: () => { choices.hidden = !choices.hidden; more.setAttribute('aria-expanded', String(!choices.hidden)); } }, icon('more'), 'Options');
   const showDrawings = () => drawings.replaceChildren(
     h('button.plain', { type: 'button', onclick: async () => {
       pause();
@@ -53,80 +55,78 @@ export async function review(id) {
       await update(id, { drawn: drawn.length ? drawn : undefined });
       showDrawings();
       play.to(t);
-    } }, icon('pen'), 'Draw on this frame'),
+    } }, icon('pen'), 'Draw'), more,
     ...drawn.map((d, n) => h('button.link', { type: 'button', onclick: () => play.to(d.t) }, drawn.length > 1 ? `Drawing ${n + 1}` : 'Your drawing')));
   showDrawings();
 
   // --- what to fix -----------------------------------------------------------
 
   const showMe = (t) => h('button.plain', { type: 'button', onclick: () => { pause(); jump(t.phase, t.joints); el.querySelector('.views').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Show me');
-  const figures = (t, pairs) => h('dl.numbers', {}, pairs.map(([label, v]) => { const [big, small] = t.say(v); return h('div', {}, h('dt', {}, label), h('dd', {}, h('b', {}, big), ` ${small}`)); }));
-  const article = (f, flag) => {
-    const t = tell(f);
-    return h('article', {}, flag && h('span.flag', {}, 'Fix this first'), h('h2', {}, t.title), figures(t, [['You', f.mine], ['Goal', f.goal]]),
-      h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix), showMe(t));
-  };
+  const about = (f, t) => [numbers(t.say, [['You', f.mine], ['Goal', f.goal]]), h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix), showMe(t)];
+  // One thing at a time: the first stands open, the others wait folded below it.
+  const first = (f) => { const t = tell(f); return h('article', {}, h('span.flag', {}, 'Fix this first'), h('h2', {}, t.title), about(f, t)); };
+  const later = (f) => { const t = tell(f); return fold(t.title, null, about(f, t)); };
+  const matched = (list) => h('ul.matched', {}, list.map((m) => h('li', {}, m.check.label)));
 
-  const notes = h('div.notes'), scoreBox = h('div.verdict.card'), batBox = h('div.notes.bat-notes');
+  const notes = h('div.notes'), scoreBox = h('div.verdict.card'), batBox = h('div.notes.bat-notes', { role: 'status' });
   let result = null;
   function refresh() {
     result = goal ? judge(clip, goal) : null;
     scoreBox.replaceChildren(...(result?.score != null ? [dial(result.score), h('div', {}, h('h2', {}, `Match with ${options.length > 1 ? 'this' : 'your'} goal`),
-      h('p', {}, `${result.faults.length ? `${plural(result.faults.length, 'thing')} to fix` : 'Nothing to fix'}, ${result.matches.length} matched`))] : []));
+      h('p', {}, result.faults.length ? `${plural(result.faults.length, 'thing')} to fix` : 'Nothing to fix'))] : []));
     scoreBox.hidden = result?.score == null;
     if (!goal) {
-      notes.replaceChildren(h('section', {}, h('h2', {}, `No ${w.rep} goal to compare with yet`), h('p', {}, `If this is the ${w.rep} you want to repeat, make it your goal. Or add a video of someone else.`),
-        h('a.button.plain', { href: '#goal' }, 'Add a goal video')));
+      notes.replaceChildren(h('section', {}, h('h2', {}, `No ${w.rep} goal to compare with yet`), h('p', {}, `Add a video of a ${w.rep} you like, or make this one your goal.`),
+        h('a.button.main', { href: '#goal' }, 'Add my goal video')));
       return;
     }
     const parts = [], { faults, matches, skipped } = result;
-    if (result.viewOff) parts.push(h('p.problem', {}, `This was filmed from a different angle than your goal (about ${Math.round(result.viewGap)}° apart), so some checks are left out.`));
-    if (faults.length) parts.push(...faults.slice(0, 5).map((f, n) => article(f, n === 0)));
-    else if (matches.length) parts.push(h('section', {}, h('h2', {}, 'This one matched your goal'), h('p', {}, 'Nothing was far enough off to call out. Do it again.')));
+    if (result.viewOff) parts.push(h('p.problem', {}, 'This was filmed from a different angle than your goal, so some checks are left out.'));
+    if (faults.length) parts.push(first(faults[0]), ...faults.slice(1, 5).map(later));
+    else if (matches.length) parts.push(h('section', {}, h('h2', {}, 'This one matched your goal'), h('p', {}, 'Do it again just like that.')));
     else parts.push(h('section', {}, h('h2', {}, 'Nothing could be compared'), h('p', {}, 'Either too little of the body showed, or the checks are turned off in the coach’s settings.')));
-    const rest = faults.slice(5);
-    if (rest.length) parts.push(h('section', {}, h('h3', {}, 'Also a little off'), h('p', {}, `${rest.map((f) => tell(f).title).join('. ')}. Leave these until the ones above feel right.`)));
-    if (matches.length) parts.push(h('section', {}, h('h3', {}, 'What matched'), h('ul.matched', {}, matches.map((m) => h('li', {}, m.check.label)))));
-    if (skipped.length) {
-      const why = [...new Set(skipped.map((s) => s.reason))];
-      parts.push(h('section', {}, h('h3', {}, 'Not judged this time'), ...why.map((r) => h('p', {}, `${skipped.filter((s) => s.reason === r).map((s) => s.check.label).join(', ')}: ${SKIPPED[r]}.`))));
-    }
-    if (clip.analysis.lite || goal.analysis.lite) parts.push(h('p.small', {}, 'This was read with the fast tracking, which is less exact, so only clear mistakes are listed.'));
-    if (goal.analysis.basic) parts.push(h('p.small', {}, `You’re comparing with the app’s basic ${w.rep}, so only clear differences are listed. With a video of a real ${w.rep} you like, the coach can be more exact.`));
+    const rest = faults.slice(5), why = [...new Set(skipped.map((x) => x.reason))];
+    if (rest.length) parts.push(fold('Also a little off', String(rest.length), h('p', {}, 'Leave these until the ones above feel right.'), matched(rest.map((f) => ({ check: { label: tell(f).title } })))));
+    if (matches.length) parts.push(fold('What matched', String(matches.length), matched(matches)));
+    if (skipped.length) parts.push(fold('Not judged this time', String(skipped.length), why.map((r) => h('p', {}, `${skipped.filter((x) => x.reason === r).map((x) => x.check.label).join(', ')}: ${SKIPPED[r]}.`))));
+    if (clip.analysis.lite || goal.analysis.lite) parts.push(h('p.small', {}, 'Read with the fast tracking, so only clear mistakes are listed.'));
+    else if (goal.analysis.basic) parts.push(h('p.small', {}, `Compared with the app’s basic ${w.rep}, so only clear differences are listed.`));
     notes.replaceChildren(...parts);
   }
 
   // --- bat and ball ----------------------------------------------------------
 
   function showBat(status) {
-    const wrap = (...content) => batBox.replaceChildren(h('section.bat-head', {}, h('h2', {}, 'Bat and ball'), ...content));
-    if (status) return wrap(h('p', { role: 'status' }, status));
+    // It keeps the state it is in, open or closed, while the reading goes on.
+    const show = (note, ...content) => {
+      const next = fold('Bat and ball', note, ...content);
+      next.open = !!batBox.firstElementChild?.open;
+      batBox.replaceChildren(next);
+    };
+    if (status) return show(status[0], h('p', {}, status[1]));
     const m = clip.bat?.metrics ?? {}, g = goal?.bat?.metrics ?? {}, checks = batChecks();
     const seen = checks.filter((c) => m[c.id]);
-    if (!seen.length) return wrap(h('p', {}, clip.bat?.tips.filter(Boolean).length > 5
-      ? 'The bat showed in parts of the swing, but not clearly enough around contact to judge it.'
-      : 'The bat was not clear enough to follow. A plain background, good light and filming a little closer all help.'));
+    if (!seen.length) return show('Not clear', h('p', {}, 'The bat did not show clearly enough. A plain background, good light and filming a little closer all help.'));
     const as = (c, metrics) => ({ sport: move, fps: c.analysis.fps, view: c.analysis.view, metrics });
     const r = goal ? compare(as(clip, m), as(goal, g), checks) : null, judged = new Set([...(r?.faults ?? []), ...(r?.matches ?? [])].map((x) => x.id));
-    const alone = seen.filter((c) => !judged.has(c.id));
-    batBox.replaceChildren(h('section.bat-head', {}, h('h2', {}, 'Bat and ball'),
-      h('p.small', {}, `A rough guide, read from the picture. It does not count toward your match.${clip.bat.clear ? ' If the blue line is not on the bat, ignore this part.' : ' The bat was not clear all the way through this swing, so its path is left out.'}`)),
-    ...(r?.faults ?? []).map((f) => article(f)),
-    ...(r?.matches.length ? [h('section', {}, h('h3', {}, 'What matched'), h('ul.matched', {}, r.matches.map((x) => h('li', {}, x.check.label))))] : []),
-    ...(alone.length ? [h('section', {}, h('h3', {}, goal ? 'Not clear in your goal video' : 'What it saw'), figures2(alone, m))] : []));
+    const alone = seen.filter((c) => !judged.has(c.id)), off = r?.faults ?? [];
+    show(off.length ? `${off.length} to fix` : r?.matches.length ? 'Matched' : '',
+      h('p.small', {}, `A rough guide. It does not count toward your match.${clip.bat.clear ? ' If the blue line is not on the bat, skip this part.' : ''}`),
+      off.map((f) => { const t = tell(f); return h('article', {}, h('h3', {}, t.title), about(f, t)); }),
+      r?.matches.length > 0 && [h('h3', {}, 'What matched'), matched(r.matches)],
+      alone.length > 0 && [h('h3', {}, goal ? 'Not clear in your goal video' : 'What it saw'), h('dl.numbers', {}, alone.map((c) => { const [big, small] = c.say(m[c.id].value); return h('div', {}, h('dt', {}, c.label), h('dd', {}, h('b', {}, big), ` ${small}`)); }))]);
   }
-  const figures2 = (checks, m) => h('dl.numbers', {}, checks.map((c) => { const [big, small] = c.say(m[c.id].value); return h('div', {}, h('dt', {}, c.label), h('dd', {}, h('b', {}, big), ` ${small}`)); }));
 
   /** Reads the bat in whichever of the two clips it has not been read yet. */
   async function lookForBat() {
     if (!w.bat || BAT.every((c) => !batChecks().some((b) => b.id === c.id))) return;
     const todo = [clip, goal].filter((c) => c && c.bat?.v !== 1);
     if (todo.length) {
-      showBat('Looking for the bat and ball…');
+      showBat(['Looking…', 'Your coach is looking for the bat and ball.']);
       try {
         const { readBat } = await import('../pose/objects.js');
         for (const c of todo) {
-          const { analysis, bat } = await readBat(c, { signal: stop.signal, onProgress: (u) => { if (c === clip) showBat(`Looking for the bat and ball… ${Math.round(u * 100)}%`); } });
+          const { analysis, bat } = await readBat(c, { signal: stop.signal, onProgress: (u) => { if (c === clip) showBat([`Looking… ${Math.round(u * 100)}%`, 'Your coach is looking for the bat and ball.']); } });
           const moved = Math.abs(analysis.times[key] - c.analysis.times[key]) > 0.001;
           Object.assign(c, { analysis, bat });
           await update(c.id, { analysis, bat });
@@ -135,7 +135,7 @@ export async function review(id) {
       } catch (e) {
         if (stop.signal.aborted) return;
         console.error(e);
-        return showBat('The bat and ball could not be read this time. Open this again to retry.');
+        return showBat(['Not read', 'That did not work this time. Open this again to retry.']);
       }
     }
     showBat();
@@ -155,44 +155,50 @@ export async function review(id) {
   const toggle = (name, label, on, set) => h('label', {}, h('input', { type: 'checkbox', id: name, checked: on, onchange: (e) => { set(e.target.checked); setPrefs({ [name]: e.target.checked }); paint(); } }), h('span', {}, label));
   const named = { contact: 'contact', hold: 'the bunt', release: 'release' }[key];
 
+  const setMoment = async () => {
+    pause();
+    const next = w.analyze(clip.frames, { side: clip.side, contact: play.now, slow: clip.analysis.slow });
+    if (!next.ok) return toast(`That frame does not fit the ${w.rep}. Move closer to ${w.step}.`);
+    const { events, ...analysis } = { ...next, picked: true, ...(clip.analysis.lite ? { lite: true } : {}) };
+    clip.analysis = analysis;
+    clip.bat = null;
+    await update(id, { analysis, bat: null });
+    refresh(); paint(); lookForBat();
+    toast(`${named[0].toUpperCase()}${named.slice(1)} moved to this frame.`);
+  };
+  const makeGoal = async () => {
+    const name0 = chosen ? goalName(chosen) : KINDS[clip.sport].find(([, m]) => m === move)[0];
+    const answer = chosen ? await askWhich(`Use this ${w.rep} as your goal?`, `Replace your “${name0}” goal, or keep both?`, [['', 'Cancel'], ['both', 'Keep both'], ['replace', 'Replace', 'main']]) : 'both';
+    if (!answer) return;
+    const { starred: _, goal: __, session: ___, note: ____, drawn: _____, name, ...copy } = clip;
+    await save({ ...copy, id: answer === 'replace' ? chosen.id : newId(), kind: 'goal', name: answer === 'replace' ? name0 : freeName(name0, all), created: Date.now() });
+    location.hash = '#home';
+  };
+  const drop = async () => {
+    if (!(await ask(`Delete this ${w.rep}?`, 'It cannot be brought back.', 'Delete'))) return;
+    await remove(id); location.hash = back;
+  };
+  choices.append(...[
+    options.length > 1 && h('label.select', { for: 'against' }, h('span', {}, 'Compare with'), menu('against', options.map((g) => [g.id, goalName(g)]), chosen.id, async (g) => { await update(id, { goal: g }); dispatchEvent(new HashChangeEvent('hashchange')); })),
+    goal && toggle('ghost', 'Goal outline on you', ghost, (v) => { ghost = v; }),
+    w.bat && toggle('path', 'Bat path', path, (v) => { path = v; }),
+    h('button.link', { type: 'button', onclick: setMoment }, `Set ${named} to this frame`)].filter(Boolean));
+
   const el = h('section.page.review', {},
-    topBar(`${w.act}, ${when(clip.created)}`, back,
-      iconButton('share', 'Send this to someone', () => { pause(); shareRep({ clip, goal, result, who, mine, theirs }); }), star,
-      iconButton('trash', 'Delete', async () => {
-        if (!(await ask(`Delete this ${w.rep}?`, 'It cannot be brought back.', 'Delete'))) return;
-        await remove(id); location.hash = back;
-      })),
-    h('div.film-room', {}, options.length > 1 && h('label.select', { for: 'against' }, h('span', {}, 'Compare with'), menu('against', options.map((g) => [g.id, goalName(g)]), chosen.id, async (g) => { await update(id, { goal: g }); dispatchEvent(new HashChangeEvent('hashchange')); })),
-    h('div.views', { class: goal ? 'views' : 'views one' },
-      h('figure', {}, mine.canvas, h('figcaption', {}, 'You')),
-      goal && h('figure', {}, theirs.canvas, h('figcaption', {}, 'Goal'))),
-    play.el, drawings,
-    h('div.toggles', {},
-      goal && toggle('ghost', 'Goal outline on you', ghost, (v) => { ghost = v; }),
-      w.bat && toggle('path', 'Bat path', path, (v) => { path = v; }),
-      h('button.link', { type: 'button', onclick: async () => {
-        pause();
-        const next = w.analyze(clip.frames, { side: clip.side, contact: play.now, slow: clip.analysis.slow });
-        if (!next.ok) return toast(`That frame does not fit the ${w.rep}. Move closer to ${w.step}.`);
-        const { events, ...analysis } = { ...next, picked: true, ...(clip.analysis.lite ? { lite: true } : {}) };
-        clip.analysis = analysis;
-        clip.bat = null;
-        await update(id, { analysis, bat: null });
-        refresh(); paint(); lookForBat();
-        toast(`${named[0].toUpperCase()}${named.slice(1)} moved to this frame.`);
-      } }, `Set ${named} to this frame`))),
+    topBar(`${w.act}, ${when(clip.created)}`, back, iconButton('share', 'Send this to someone', () => { pause(); shareRep({ clip, goal, result, who, mine, theirs }); }), star),
+    h('div.film-room', {},
+      h('div.views', { class: goal ? 'views' : 'views one' },
+        h('figure', {}, mine.canvas, h('figcaption', {}, 'You')),
+        goal && h('figure', {}, theirs.canvas, h('figcaption', {}, 'Goal'))),
+      play.el, drawings, choices),
     goal && scoreBox, notes, w.bat && batBox,
-    h('label.field.my-note', { for: 'note' }, h('span', {}, 'Your note'),
-      h('textarea', { id: 'note', rows: 2, maxLength: 300, placeholder: `What did this ${w.rep} feel like?`, onchange: async (e) => { await update(id, { note: e.target.value.trim() || undefined }); toast('Note saved.'); } }, clip.note ?? '')),
-    older.length > 0 && h('a.button.plain', { href: `#then-${id}` }, 'See how you’ve changed'),
-    h('div.row', {}, h('button.plain', { type: 'button', onclick: async () => {
-      const name0 = chosen ? goalName(chosen) : KINDS[clip.sport].find(([, m]) => m === move)[0];
-      const answer = chosen ? await askWhich(`Use this ${w.rep} as your goal?`, `It can take the place of your “${name0}” goal, or be a goal of its own next to it.`, [['', 'Cancel'], ['both', 'Keep both'], ['replace', 'Replace', 'main']]) : 'both';
-      if (!answer) return;
-      const { starred: _, goal: __, session: ___, note: ____, drawn: _____, name, ...copy } = clip;
-      await save({ ...copy, id: answer === 'replace' ? chosen.id : newId(), kind: 'goal', name: answer === 'replace' ? name0 : freeName(name0, all), created: Date.now() });
-      location.hash = '#home';
-    } }, 'Make this my goal'), h('a.button.main', { href: '#live' }, 'Go again')));
+    h('div.notes', {}, fold('Your note', null, h('label.field.my-note', { for: 'note' }, h('span.away', {}, 'Your note'),
+      h('textarea', { id: 'note', rows: 2, maxLength: 300, placeholder: `What did this ${w.rep} feel like?`, onchange: async (e) => { await update(id, { note: e.target.value.trim() || undefined }); toast('Note saved.'); } }, clip.note ?? '')))),
+    h('a.button.main', { href: '#live' }, 'Go again'),
+    h('ul.menu', {}, older.length > 0 && row(`#then-${id}`, 'See how you’ve changed'),
+      row(null, 'Make this my goal', '', { onclick: makeGoal }),
+      row(null, `Delete this ${w.rep}`, '', { onclick: drop })));
+  if (clip.note) el.querySelector('#note').closest('details').open = true;
 
   refresh();
   paint();

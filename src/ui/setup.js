@@ -18,7 +18,7 @@ export function setup(who, sport, go) {
   };
   const hands = [['R', 'Right-handed'], ['L', 'Left-handed']];
   return { bare: true, el: h('div.home.hi.meet', {}, h('div.hero.scene-on', {}, scene(sport), h('div.hero-in', {}, h('div.hero-text', {},
-    h('h1', {}, 'Who am I coaching?'), h('p', {}, 'Your coach uses your name, and it needs to know which side you bat and throw from.')))),
+    h('h1', {}, 'Who am I coaching?'), h('p', {}, 'So your coach can use your name and watch the right side.')))),
   h('div.sheet', {}, h('form.band.form', { onsubmit: done },
     h('label.field', { for: 'your-name' }, h('span', {}, 'Your name'), name),
     choice('start', 'Start with', [['hitting', 'Hitting'], ['pitching', 'Pitching']], start, (v) => { start = v; }),

@@ -35,6 +35,15 @@ export const kitPicture = () => h('img', { src: 'art/kit.webp', alt: '', decodin
 /** A ball that spins while something is on its way. */
 export const spinner = () => h('i.spinner', { 'aria-hidden': 'true' });
 
+/** Where the phone goes, in a sentence. */
+export const WHERE = {
+  hitting: 'Across the plate, facing you, waist high. Your whole body should show.',
+  pitching: 'On your throwing-arm side, waist high. Leave room in front for your stride.',
+};
+
+/** A screen with nothing on it yet: what it is for, and the way to begin. */
+export const empty = (title, text, href, go) => h('section.empty.card', {}, h('img', { src: 'art/ball.webp', alt: '', width: 104, height: 104 }), h('h2', {}, title), h('p', {}, text), h('a.button.main', { href }, go));
+
 /** Where to stand the phone, seen from above, on a chalk board. */
 export function setupPicture(sport) {
   const wrap = h('div.setup-picture'), hit = sport === 'hitting';
@@ -49,7 +58,7 @@ export function setupPicture(sport) {
     <ellipse cx="146" cy="96" rx="104" ry="78" fill="url(#clay)"/>
     <path d="M138 200 34 26h224L154 200z" fill="url(#view)"/>
     <path d="M262 88h66m-11-8 11 8-11 8" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    ${text(262, 72, hit ? 'to the pitcher' : 'to the catcher')}
+    ${text(297, 72, hit ? 'to the pitcher' : 'to the catcher', 'middle')}
     ${hit
     ? `<rect x="106" y="50" width="80" height="60" rx="1" fill="none" stroke="#f4f7f1" stroke-width="2.5" opacity=".9"/>
        <path d="M162 122h-22l-11 11 11 11h22z" fill="#f4f7f1"/>

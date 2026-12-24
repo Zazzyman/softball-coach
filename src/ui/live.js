@@ -1,4 +1,4 @@
-import { choice, h, icon, iconButton, plural, select, toast } from './dom.js';
+import { choice, fold, h, icon, iconButton, plural, select, toast } from './dom.js';
 import { called, checksFor, clips, goalFor, judge, newId, player, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
 import { loadPose } from '../pose/landmarker.js';
 import { PICTURE, quickJpeg } from '../pose/extract.js';
@@ -63,26 +63,29 @@ export async function live() {
     panel.hidden = true;
     intro.hidden = false;
     const start = h('button.main', { type: 'button', onclick: () => begin(start) }, icon('camera'), 'Turn on the camera');
+    const tips = h('ul.tips', {},
+      h('li', {}, sport === 'hitting' ? 'Across the plate, facing you' : 'On your throwing-arm side, level with you'),
+      h('li', {}, 'Waist high, whole body showing'),
+      h('li', {}, 'Only you in the picture'));
+    const chosen = () => [only ? checkById[only].label : '', p.count ? `${p.count} ${w.reps}` : ''].filter(Boolean).join(', ');
+    const options = fold('Options', chosen() || 'Your coach picks',
+      goal && select('focus', 'What to work on', [[null, 'Let the coach pick'], ...checks.map((c) => [c.id, c.label])], only, (id) => { only = id; update(who.id, { focus: { ...who.focus, [move]: id ?? undefined } }); tellChosen(); }),
+      choice('count', `How many ${w.reps}?`, [[0, 'Any'], [5, '5'], [10, '10'], [20, '20']], p.count, (n) => { p = setPrefs({ count: n }); tellChosen(); }),
+      h('label.check', {}, h('input', { type: 'checkbox', id: 'replay', checked: p.replay, onchange: (e) => { p = setPrefs({ replay: e.target.checked }); } }), h('span', {}, `Show each ${w.rep} again in slow motion`)),
+      choice('tracking', 'Camera slow or jumpy? Try fast tracking', [['auto', 'Auto'], ['full', 'Exact'], ['lite', 'Fast']], p.tracking, (v) => { p = setPrefs({ tracking: v, slowPhone: false }); }));
+    const tellChosen = () => { options.querySelector('summary span').textContent = chosen() || 'Your coach picks'; };
+    const sound = h('div.sound', {}, h('button.plain', { type: 'button', onclick: () => { p = setPrefs({ voice: true }); wake('This is your coach. Can you hear me from the plate?'); sound.lastElementChild.hidden = false; } }, icon('sound'), 'Test the voice'),
+      h('p', { hidden: true }, 'Can’t hear it? Turn silent mode off and the volume up.'));
     intro.replaceChildren(...[
       h('h1', {}, 'Set up your phone'),
       message && h('p.problem', { role: 'alert' }, message),
       // Someone who has done this before only needs the reminder at hand.
-      h(seasoned ? 'details.more' : 'div.setup', {}, seasoned && h('summary', {}, 'Where to put your phone'), setupPicture(sport), h('ul.tips', {},
-        h('li', {}, sport === 'hitting' ? 'Across the plate from you, facing your chest' : 'On your throwing-arm side, level with you'),
-        h('li', {}, 'Waist high, leaning on something steady'),
-        h('li', {}, 'Your whole body in the picture, feet included'),
-        h('li', {}, 'Only you in the picture, and out of the way of the ball'))),
-      !goal && h('p.note', {}, `You have no goal video yet, so your ${w.reps} will be recorded but not coached. Your best one can become your goal.`),
+      setupPicture(sport),
+      // Someone who has done this before only needs the picture.
+      !seasoned && tips,
+      !goal && h('p.note', {}, `No goal video yet, so your ${w.reps} are recorded but not coached.`),
       !goal && sport === 'hitting' && select('kind', 'What are you practicing?', KINDS.hitting.map(([name, m]) => [m, name]), move, (m) => { move = m; w = MOVES[m]; checks = checksFor(m); showIntro(); }),
-      goal && select('focus', 'What to work on', [[null, 'Let the coach pick'], ...checks.map((c) => [c.id, c.label])], only, (id) => { only = id; update(who.id, { focus: { ...who.focus, [move]: id ?? undefined } }); }),
-      choice('count', `How many ${w.reps}?`, [[0, 'No limit'], [5, '5'], [10, '10'], [20, '20']], p.count, (n) => { p = setPrefs({ count: n }); }),
-      h('div.sound', {}, h('button.plain', { type: 'button', onclick: () => { p = setPrefs({ voice: true }); wake('This is your coach. Can you hear me from the plate?'); } }, icon('sound'), 'Test the voice'),
-        h('p.small', {}, 'Can’t hear it? Turn silent mode off and the volume up.')),
-      start,
-      h('label.check', {}, h('input', { type: 'checkbox', id: 'replay', checked: p.replay, onchange: (e) => { p = setPrefs({ replay: e.target.checked }); } }), h('span', {}, `Show each ${w.rep} again in slow motion`)),
-      h('details.more', {}, h('summary', {}, 'Camera slow or jumpy?'),
-        choice('tracking', 'Body tracking', [['auto', 'Automatic'], ['full', 'Exact'], ['lite', 'Fast']], p.tracking, (v) => { p = setPrefs({ tracking: v, slowPhone: false }); }),
-        h('p.small', {}, 'Fast tracking keeps up with quick hands on older phones, but it is less exact, so the coach only mentions clear mistakes. Automatic switches to it when your phone needs it.')),
+      start, options, sound,
     ].filter(Boolean));
   }
 

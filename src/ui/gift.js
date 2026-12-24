@@ -17,12 +17,12 @@ export async function gift() {
     out.replaceChildren(h('h2', {}, `${name}’s link is ready`), box, h('div.row', {},
       navigator.share && h('button.main', { type: 'button', onclick: () => navigator.share({ url: link }).catch((err) => { if (err.name !== 'AbortError') copy(); }) }, icon('share'), 'Send it'),
       h('button.plain', { type: 'button', onclick: copy }, 'Copy the link'), h('a.button.plain', { href: `#hi-${writeWelcome(said)}` }, 'See how it looks')),
-    h('p.small', {}, 'The names and message are only in the link itself. Anyone you send it to can read them.'));
+    h('p.small', {}, 'The names and message are only in the link itself.'));
     out.hidden = false;
     out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
   return { el: h('section.page', {}, topBar('Give this app to someone', '#more'),
-    h('p', {}, 'Make a link that opens the app with a welcome in their name. They get their own empty app, and your videos stay with you.'),
+    h('p', {}, 'Make a link that welcomes them by name. Your videos stay with you.'),
     h('form.form', { onsubmit: make }, field('to', 'Their name', 40, { required: true }), field('from', 'From (if you like)', 40),
       h('label.field', { for: 'note' }, h('span', {}, 'A message (if you like)'), h('textarea', { id: 'note', rows: 3, maxLength: 200, oninput: (e) => { said.note = e.target.value; out.hidden = true; } })),
       h('button.main', {}, 'Make the link')), out) };
@@ -56,9 +56,9 @@ export async function hi(code) {
       h('h1', {}, `Hi ${said.to}!`),
       said.note && h('p.message', {}, said.note),
       said.from && h('p', {}, `From ${said.from}`),
-      h('p', {}, 'This is your own softball coach. It watches your swing or pitch through your phone’s camera and tells you what to fix.')))),
+      h('p', {}, 'Your own softball coach. It watches you through your phone’s camera and tells you what to fix.')))),
     h('div.sheet', {}, add && h('section.band', {}, h('h2', {}, 'First, put it on your Home Screen'),
-      h('p', {}, isApple() ? 'Do this before anything else. Videos you save in Safari don’t move over to the Home Screen app.' : 'Then it opens like any other app, even with no signal.'), installHelp()),
+      h('p', {}, isApple() ? 'Do this before you start. Videos saved in Safari don’t move over to it.' : 'Then it opens like any other app, even with no signal.'), installHelp()),
     ask)),
     leave: () => { if (manifest && !manifest.isConnected) document.head.append(manifest); },
   };

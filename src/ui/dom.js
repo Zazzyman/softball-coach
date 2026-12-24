@@ -48,6 +48,7 @@ const ICONS = {
   ring: 'M12 19.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15z',
   medal: 'M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM9 9.800L5.500 3.500h4L12 8l2.500-4.500h4L15 9.800M12 13v4',
   book: 'M12 6.500C10 5 7.500 4.500 4 4.500v13.500c3.500 0 6 .5 8 2 2-1.500 4.500-2 8-2V4.500c-3.500 0-6 .5-8 2zM12 6.500V20',
+  down: 'M6 9.500l6 6 6-6',
   gift: 'M4 9h16v4H4zM5.500 13v7h13v-7M12 9v11M12 9C9.500 9 7.500 8 7.500 6.300 7.500 4 10.500 3.500 12 9zM12 9c2.500 0 4.500-1 4.500-2.700C16.500 4 13.500 3.500 12 9z',
 };
 export function icon(name) {
@@ -100,6 +101,20 @@ export const face = (name) => h('i.face', { 'aria-hidden': 'true' }, name === 'M
 export const row = (href, title, text, { tile, alert, onclick } = {}) => h('li', {}, h(onclick ? 'button' : 'a', { href, onclick, ...(onclick ? { type: 'button' } : {}) },
   tile && h('span.tile', {}, icon(tile)), h('div', {}, h('strong', {}, title), text && h('span', { class: alert ? 'alert' : '' }, text)), icon('go')));
 
+/** Something kept folded away until it is wanted. note: a few words at the end of the line. */
+export const fold = (title, note, ...content) => h('details.fold', {}, h('summary', {}, h('strong', {}, title), note && h('span', {}, note)), h('div.inside', {}, ...content));
+
+/** Hitting or pitching, on every screen that is about one of them. */
+export const sports = (sport, change) => h('div.tabs', { role: 'group', 'aria-label': 'Hitting or pitching' }, ['hitting', 'pitching'].map((s) =>
+  h('button', { type: 'button', 'aria-pressed': String(s === sport), onclick: () => { if (s !== sport) change(s); } }, s === 'hitting' ? 'Hitting' : 'Pitching')));
+
+/** Numbers side by side, such as yours and the goal's. say(v) gives [number, what it is]. */
+export function numbers(say, pairs, kind = '') {
+  const said = pairs.map(([label, v]) => [label, ...say(v)]), same = said.every(([, , small]) => small === said[0][2]);
+  return h('div.compare', {}, h('dl.numbers', { class: `numbers ${kind}`.trim() }, said.map(([label, big, small]) => h('div', {}, h('dt', {}, label), h('dd', {}, h('b', {}, big), !same && ` ${small}`)))),
+    same && said[0][2] && h('p.small', {}, `${said[0][2][0].toUpperCase()}${said[0][2].slice(1)}`));
+}
+
 /** Two or three choices in one row; calls back with the chosen value. */
 export function choice(id, label, options, value, onchange) {
   return h('fieldset.choice', { id }, h('legend', {}, label),
@@ -129,6 +144,9 @@ export const ask = async (title, text, yes, no = 'Cancel') =>
 
 /** A question with its own answers, [[value, text, 'main'?]]; resolves the value, or ''. */
 export const askWhich = (title, text, answers) => box([h('h2', {}, title), h('p', {}, text)], answers);
+
+/** A short list to pick from, [[value, text]]; resolves the value, or ''. */
+export const pick = (title, rows, no = 'Close') => box([h('h2', {}, title), h('ul.menu', {}, rows.map(([value, text]) => h('li', {}, h('button', { value }, h('div', {}, h('strong', {}, text)), icon('go')))))], [['', no]]);
 
 /** Asks for a few words; resolves them, or null when cancelled or left empty. */
 export async function askText(title, label, value, yes) {

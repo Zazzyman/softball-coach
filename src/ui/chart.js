@@ -1,5 +1,5 @@
-// Two small charts, drawn to the width they get. Values are percentages unless
-// a chart is told otherwise.
+// A small chart, drawn to the width it gets. Values are percentages unless it is
+// told otherwise.
 import { h } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -62,20 +62,4 @@ export function line(into, points, label, { unit = '%', top: most = 100 } = {}) 
   svg.append(...dots, s('text', { x: x(points.length - 1), y: y(points.at(-1).value) - 14, 'text-anchor': 'end', dx: 12, class: 'value' }, `${Math.round(points.at(-1).value)}${unit}`));
   const step = (width - left - right) / (points.length - 1);
   points.forEach((p, i) => target(svg, tip, p, x(i), y(p.value) + 14 > base - 40 ? 0 : y(p.value) + 14, Math.max(24, step), H, (on) => dots[i].setAttribute('r', on ? 8 : 5.5), unit));
-}
-
-/** Amounts side by side: the same kind of points as bars from a base line. */
-export function columns(into, points, label) {
-  const H = 128, top = 22, base = H - 26;
-  const { svg, width, tip } = frame(into, H, label);
-  const slot = Math.min(96, width / points.length), bar = Math.min(24, slot - 2), x = (i) => slot * i + slot / 2;
-  svg.append(s('line', { x1: 0, x2: width, y1: top, y2: top, class: 'grid' }), s('text', { x: width, y: top - 6, 'text-anchor': 'end' }, 'every time'),
-    s('line', { x1: 0, x2: width, y1: base, y2: base, class: 'axis' }));
-  const bars = points.map((p, i) => {
-    const h0 = Math.max(p.value > 0 ? 3 : 0, (p.value / 100) * (base - top)), r = Math.min(4, h0), a = x(i) - bar / 2, b = x(i) + bar / 2, t = base - h0;
-    return s('path', { class: 'column', d: h0 ? `M${a} ${base}V${t + r}Q${a} ${t} ${a + r} ${t}H${b - r}Q${b} ${t} ${b} ${t + r}V${base}Z` : '' });
-  });
-  svg.append(...bars);
-  dates(svg, points, x, H - 6);
-  points.forEach((p, i) => target(svg, tip, p, x(i), 0, slot, H, (on) => bars[i].classList.toggle('on', on)));
 }

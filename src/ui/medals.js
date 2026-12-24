@@ -30,11 +30,11 @@ export async function earned(who) {
 /** What is still to go to the next one of a row, in words, or '' where all are won. */
 function toGo({ id, one, many, more = many }, next, have) {
   if (!next) return 'You have them all.';
-  if (id === 'match') return have ? `Your best so far is ${have}%` : 'Practice with a goal to start this row';
+  if (id === 'match') return have ? `Your best is ${have}%` : 'Practice with a goal to start this row';
   // A row of weeks starts again after a missed one, so it says what it takes.
-  if (id === 'weeks') return `${have > 1 ? `Your best so far is ${have} in a row. ` : ''}The next one takes ${next.n}`;
+  if (id === 'weeks') return have > 1 ? `Your best is ${have} in a row` : `Next: ${next.n} in a row`;
   const left = next.n - have;
-  return `${left} more ${left === 1 ? one : more} to the next one`;
+  return `${left} more ${left === 1 ? one : more} to go`;
 }
 
 export async function medals() {
@@ -46,7 +46,7 @@ export async function medals() {
       h('p.small', {}, toGo(r, next, have[r.id])));
   });
   return { el: h('section.page.medal-page', {}, topBar('Medals', '#progress'),
-    h('div.plan-top.medal-top', {}, last ? medal(last) : medal(all[0]), h('div', {}, last ? [h('strong', {}, medalName(last)), h('p', {}, `Earned ${day(last.at).replace(' ', '\u00a0')}. ${won.length} of ${all.length} medals so far.`)]
+    h('div.plan-top.medal-top', {}, last ? medal(last) : medal(all[0]), h('div', {}, last ? [h('strong', {}, medalName(last)), h('p', {}, `${won.length} of ${all.length} medals won`)]
       : [h('strong', {}, 'Your first medal'), h('p', {}, `Show your coach ${all[0].n} swings or pitches and it’s yours.`)])),
     h('div.notes', {}, rows)) };
 }

@@ -9,8 +9,8 @@ import { kitPicture } from './art.js';
 import { line } from './chart.js';
 
 const KIND = {
-  pitch: { tab: 'Pitch', first: ['Where does the ball leave the hand?', 'Go to the first picture where the ball is out of the hand.'], last: ['Where does it reach the glove?', 'Go to the picture where the ball hits the catcher’s glove.'], tips: ['Film from the side, far enough back to see the pitcher and the catcher', 'Normal video, not slow motion, or the time comes out wrong', 'Set your camera to 60 pictures a second if it can. It makes the speed more exact'] },
-  run: { tab: 'Home to first', first: ['Where does the bat meet the ball?', 'Go to the picture of contact.'], last: ['Where does the foot touch first base?', 'Go to the picture where the foot comes down on the base.'], tips: ['Film from the first-base side, with home and first in the picture, or follow the runner', 'Normal video, not slow motion, or the time comes out wrong'] },
+  pitch: { tab: 'Pitch', first: ['Where does the ball leave the hand?', 'Go to the first picture where the ball is out of the hand.'], last: ['Where does it reach the glove?', 'Go to the picture where the ball hits the catcher’s glove.'], tips: ['Film from the side, with pitcher and catcher both showing', 'Normal video, not slow motion', 'If your camera can do 60 frames a second, use it'] },
+  run: { tab: 'Home to first', first: ['Where does the bat meet the ball?', 'Go to the picture of contact.'], last: ['Where does the foot touch first base?', 'Go to the picture where the foot comes down on the base.'], tips: ['Film from the first-base side, with home and first both showing', 'Normal video, not slow motion'] },
 };
 export const result = (s) => (s.what === 'run' ? [s.seconds.toFixed(2), 'seconds to first'] : [String(Math.round(mph(s).value)), 'mph']);
 
@@ -76,13 +76,13 @@ export async function speed() {
     const s = { id: newId(), kind: 'speed', player: who.id, what, seconds, feet: what === 'run' ? 60 : feet, fps, created: Date.now() }, m = mph(s), [big, small] = result(s);
     const odd = what === 'pitch' ? m.value > 80 || m.value < 18 : seconds < 2.2 || seconds > 8;
     body.replaceChildren(h('div.verdict.card', {}, h('b', {}, big), h('div', {}, h('p', {}, small))),
-      what === 'pitch' ? h('p', {}, `Between ${Math.round(m.low)} and ${Math.round(m.high)}, going by one picture either way. This is the average on the way to the plate. A radar gun reads the ball as it leaves the hand, so it shows a little more.`)
+      what === 'pitch' ? h('p', {}, `Give or take: ${Math.round(m.low)} to ${Math.round(m.high)}. A radar gun shows a little more, because it reads the ball as it leaves the hand.`)
         : h('p', {}, `Good to about ${(1 / fps).toFixed(2)} seconds either way.`),
       ...(odd ? [h('p.problem', {}, 'That does not look right. Was the video in slow motion, or did one of the two moments slip?')] : []),
       h('div.row', {}, h('button.plain', { type: 'button', onclick: () => markStep(fps, null) }, 'Mark it again'), h('button.main', { type: 'button', onclick: async () => { await put(s); toast('Saved.'); start(); } }, 'Save it')));
   }
 
-  el.append(topBar('Speed and time', '#plan'), body);
+  el.append(topBar('Time a pitch or a run', '#plan'), body);
   await start();
   return { el, shown: () => redraw(), leave: () => { gone = true; video?.close(); video = null; } };
 }

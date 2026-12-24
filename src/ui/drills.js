@@ -1,5 +1,5 @@
 // Every drill the coach knows, each shown by the app's own player.
-import { h, icon, row, select, topBar } from './dom.js';
+import { fold, h, icon, row, select, topBar } from './dom.js';
 import { checksFor, clips, goalFor, goalOf, judge, player, prefs, sideFor } from '../store.js';
 import { KINDS, MOVES, moveOf } from '../analysis/moves.js';
 import { checkById } from '../analysis/checks.js';
@@ -12,6 +12,8 @@ import { practiceOn } from './plan.js';
 const PARTS = {
   stance: 'In your stance', set: 'Before you start', top: 'At the top of the circle', launch: 'As your hands start', contact: 'At contact', hold: 'As you hold the bat out', release: 'At release', finish: 'As you finish',
 };
+// The parts of the move in the order they happen.
+const ORDER = ['stance', 'set', 'load', 'top', 'plant', 'launch', 'contact', 'hold', 'release', 'finish'];
 const partOf = (c, sport) => (c.phase === 'plant' ? (sport === 'hitting' ? 'As your front foot lands' : 'As you land') : PARTS[c.phase]);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -36,16 +38,18 @@ export async function drills() {
   const body = h('div.notes.drill-list');
   async function draw() {
     const said = await lately(who, sport, move), checks = checksFor(move), at = (c) => said[c.id];
-    const line = (c) => { const s = at(c); return row(`#drill-${c.id}`, c.label, s?.times ? `${tell(s).title}, ${s.times} of ${s.of}` : s ? `Matched ${s.good} of ${s.of}` : '', { alert: s?.times > 0 }); };
+    const line = (c) => { const s = at(c); return row(`#drill-${c.id}`, c.label, s?.times ? tell(s).title : '', { alert: s?.times > 0 }); };
     const now = checks.filter((c) => at(c)?.times).sort((a, b) => at(b).times - at(a).times).slice(0, 3), groups = new Map();
-    for (const c of checks) { const p = partOf(c, sport); groups.set(p, [...(groups.get(p) ?? []), c]); }
-    const lists = [now.length > 0 && ['What you need now', now], ...groups].filter(Boolean);
-    body.replaceChildren(...lists.map(([title, list]) => h('section.part', {}, h('h2', {}, title), h('ul.menu', {}, list.map(line)))));
+    for (const c of [...checks].sort((a, b) => ORDER.indexOf(a.phase) - ORDER.indexOf(b.phase))) { const p = partOf(c, sport); groups.set(p, [...(groups.get(p) ?? []), c]); }
+    const parts = [...groups].map(([title, list]) => fold(title, String(list.length), h('ul.menu', {}, list.map(line))));
+    // With nothing to fix yet, the first part stands open instead.
+    if (!now.length && parts.length) parts[0].open = true;
+    body.replaceChildren(...[now.length > 0 && h('section.part', {}, h('h2', {}, 'Work on these'), h('ul.menu', {}, now.map(line))), ...parts].filter(Boolean));
     if (!checks.length) body.replaceChildren(h('p', {}, 'Every check is turned off in the coach’s settings.'));
     snapshots(body, sport, sideFor(sport, who), move).catch((e) => console.error(e));
   }
   await draw();
-  return { el: h('section.page.drills', {}, topBar('Drills', '#plan'), h('p', {}, 'What your coach looks for, and a drill for each. Tap one to see how it should look.'),
+  return { el: h('section.page.drills', {}, topBar('Drills', '#plan'), h('p', {}, 'Tap one to see how it should look.'),
     sport === 'hitting' && select('kind', 'Which swing', KINDS.hitting.map(([name, m]) => [m, name]), move, (m) => { move = picked = m; draw(); }), body) };
 }
 
@@ -75,11 +79,13 @@ export async function drill(id) {
   if (!check) return { el: h('section.page', {}, topBar(checkById[id]?.label ?? 'Drill', '#drills'), h('p', {}, 'This one is turned off in the coach’s settings.'), h('a.button.main', { href: '#drills' }, 'All drills')) };
   const w = MOVES[move], mine = (await lately(who, sport, move))[id];
   const sides = ['low', 'high'].filter((s) => check[s]).sort((a, b) => (b === mine?.side) - (a === mine?.side));
+  // What goes wrong for this player comes first; the other way round stays folded.
+  const say = (t) => [h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix)];
   const stage = h('div.film-room.demo', { hidden: true });
   const practise = goal && moveOf(goal) === move;
   const el = h('section.page.review', {}, topBar(check.label, '#drills'), stage,
     h('div.notes', {},
-      sides.map((side) => { const t = tell({ id, check, side }); return h('article', {}, mine?.times && mine.side === side && h('span.flag', {}, `${mine.times} of your last ${mine.of}`), h('h2', {}, t.title), h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix)); }),
+      sides.map((side) => { const t = tell({ id, check, side }), own = mine?.times && mine.side === side; return mine?.times && !own ? fold(t.title, null, say(t)) : h('article', {}, own && h('span.flag', {}, `${mine.times} of your last ${mine.of}`), h('h2', {}, t.title), say(t)); }),
       !mine?.times && mine?.good && h('section', {}, h('h3', {}, check.good), h('p', {}, `It matched your goal in ${mine.good} of your last ${mine.of} ${w.reps}.`))),
     practise && h('button.main', { type: 'button', onclick: () => practiceOn(who, move, id, 10) }, icon('camera'), `10 ${w.reps} on just this`));
   let stop = () => {};

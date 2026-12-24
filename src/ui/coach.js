@@ -1,4 +1,4 @@
-import { ask, choice, h, menu, select, toast, topBar } from './dom.js';
+import { ask, choice, fold, h, iconButton, menu, select, toast, topBar } from './dom.js';
 import { coachSettings, saveCoach } from '../store.js';
 import { BAT, BUNTING, HITTING, PITCHING } from '../analysis/checks.js';
 import { packCoach } from '../backup.js';
@@ -49,7 +49,7 @@ export async function coach() {
         field('fix', 'Tip in the review', 400, 'textarea'));
     };
     const panel = h('div.check-panel', { hidden: true });
-    const open = h('button.link', { type: 'button', 'aria-expanded': 'false', 'aria-label': `Change ${c.label.toLowerCase()}`, onclick: () => {
+    const open = iconButton('down', `Change ${c.label.toLowerCase()}`, () => {
       if (!panel.childElementCount) {
         panel.append(...[
           h('label.select', { for: `${c.id}-strict` }, h('span', {}, 'How strict'), menu(`${c.id}-strict`, [[undefined, 'Same as the rest'], ...LEVELS], own().strict, async (v) => { await set(c.id, { strict: v }); tell(); })),
@@ -58,8 +58,7 @@ export async function coach() {
       }
       panel.hidden = !panel.hidden;
       open.setAttribute('aria-expanded', String(!panel.hidden));
-      open.textContent = panel.hidden ? 'Change' : 'Done';
-    } }, 'Change');
+    }, { 'aria-expanded': 'false' });
     const li = h('li', {}, h('div.check-row', {},
       h('label', {}, h('input', { type: 'checkbox', id: `on-${c.id}`, checked: !own().off, onchange: async (e) => { await set(c.id, { off: e.target.checked ? undefined : true }); tell(); } }), h('span', {}, c.label)),
       state, open), panel);
@@ -70,14 +69,12 @@ export async function coach() {
   const list = () => rows.replaceChildren(...GROUPS[group][1].map(row));
   const draw = () => {
     el.replaceChildren(topBar('Coach’s settings', '#more'),
-      h('p', {}, 'Make the app teach the way you do. These settings count for every player on this device.'),
+      h('p', {}, 'Make the app teach the way you do.'),
       choice('strict', 'How much to mention', LEVELS, s.strict ?? 'normal', (v) => { s.strict = v; keep(); }),
-      h('p.small', {}, 'Relaxed lets small differences go, which suits beginners. Strict brings up more.'),
-      h('section.panel', {}, h('h2', {}, 'What to teach'),
-        h('p', {}, 'Turn off anything you don’t teach, or put it in your own words.'),
+      h('p.small', {}, 'Relaxed is best for beginners.'),
+      fold('What to teach', null, h('p', {}, 'Turn off what you don’t teach, or use your own words.'),
         select('group', 'Show', GROUPS.map(([name], i) => [i, name]), group, (i) => { group = i; list(); }), rows),
-      h('section.panel', {}, h('h2', {}, 'Same rules for everyone'),
-        h('p', {}, 'Send these settings to your players or other coaches. They open the file in their app under Backup and files.'),
+      fold('Send or reset', null, h('p', {}, 'Send your settings to other phones, or go back to the app’s own.'),
         h('div.row', {},
           h('button.plain', { type: 'button', onclick: () => {
             if (!coachSettings()) return toast('Nothing is changed yet, so there is nothing to send.');

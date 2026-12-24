@@ -75,13 +75,13 @@ export async function add(kind, over) {
       h('label.drop', { for: 'file' }, kitPicture(), icon('film'), h('strong', {}, 'Choose a video'), h('span', {}, 'From your photos or files')),
       input,
       h('ul.tips', {},
-        h('li', {}, 'Filmed from the side, with the whole body in the picture'),
-        h('li', {}, `One clear ${w.rep}; slow motion is fine`),
-        h('li', {}, 'As close as possible to how you will film yourself')),
+        h('li', {}, 'Filmed from the side, whole body showing'),
+        h('li', {}, `One clear ${w.rep}. Slow motion is fine`),
+        isGoal && h('li', {}, 'From the same side you will film yourself')),
       isGoal && h('details.more', {}, h('summary', {}, `Where do I find a good ${w.rep}?`),
-        h('p', {}, `Film a teammate or your own best one. For a player you saw online, play the ${w.rep} full screen and record your screen, then choose that recording here. Slow-motion clips from the side work best.`)),
+        h('p', {}, `Film a teammate, or use your own best one. Saw a good ${w.rep} online? Play it full screen, record your screen, and choose that recording here.`)),
       isGoal && !over && !goals.some((g) => g.analysis.basic) && h('div.panel', {}, h('h2', {}, 'No video yet?'),
-        h('p', {}, `The app has a simple, sound ${MOVES[sport].rep} to start with. Swap it for a real one any time.`), basicButton(sport, who, () => { location.hash = '#home'; })),
+        h('p', {}, 'Start with the app’s own. You can change it any time.'), basicButton(sport, who, () => { location.hash = '#home'; })),
     ].filter(Boolean));
   }
 

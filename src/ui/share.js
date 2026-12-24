@@ -22,11 +22,11 @@ export function shareRep({ clip, goal, result, who, mine, theirs }) {
   const type = globalThis.MediaRecorder && HTMLCanvasElement.prototype.captureStream && TYPES.find(([t]) => MediaRecorder.isTypeSupported(t));
   const parts = { views, clip, goal, faults, title, score: result?.score };
   handOver({
-    title: `Send this ${w.rep}`, name: title.replaceAll('’', ''), text: 'It shows the video of the player, so only send it to people who may see it.', message: [title, tips].filter(Boolean).join('\n'),
+    title: `Send this ${w.rep}`, name: title.replaceAll('’', ''), text: 'Only send it to people who may see this player’s video.', message: [title, tips].filter(Boolean).join('\n'),
     kinds: [
-      type && { title: 'Video with tips', about: goal ? 'Slow motion next to the goal, stopping at each thing to fix' : 'Slow motion', make: (on, signal) => film(parts, type, on, signal) },
-      { title: 'Picture with tips', about: 'One picture with the main things to fix', make: async () => ({ blob: await poster(parts), ext: 'jpg', preview: 'image' }) },
-      { title: 'File for Softball coach', about: 'A coach opens it in their own app and goes through it frame by frame', make: async () => ({ blob: await packRep(clip, goal), ext: 'zip' }) },
+      type && { title: 'Video with tips', about: goal ? 'Slow motion, next to the goal' : 'Slow motion', make: (on, signal) => film(parts, type, on, signal) },
+      { title: 'Picture with tips', about: 'The main things to fix', make: async () => ({ blob: await poster(parts), ext: 'jpg', preview: 'image' }) },
+      { title: 'File for Softball coach', about: 'For a coach who has this app too', make: async () => ({ blob: await packRep(clip, goal), ext: 'zip' }) },
     ].filter(Boolean),
   });
 }
