@@ -29,6 +29,18 @@ export function loadPose(onProgress = () => {}, model = 'full') {
 const SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 const tooOld = () => !globalThis.WebAssembly?.validate?.(SIMD);
 
+/**
+ * Where the engine draws. Off screen is its own choice; where that has no
+ * graphics, as in some Safari versions, a canvas of the page does the same.
+ */
+export function surface() {
+  try {
+    const safari = navigator.userAgent.match(/Version\/(\d+).*Safari/);
+    if ((!safari || +safari[1] >= 17) && new OffscreenCanvas(1, 1).getContext('webgl2')) return new OffscreenCanvas(1, 1);
+  } catch { /* no such thing here */ }
+  return document.createElement('canvas');
+}
+
 async function create(onProgress, model) {
   if (tooOld()) throw new Error('old browser');
   const wanted = [ENGINE, MODELS[model]], total = wanted.reduce((s, d) => s + d.size, 0);
@@ -46,9 +58,11 @@ async function create(onProgress, model) {
   let error;
   for (const { delegate, wasmBinaryPath } of tries) {
     try {
+      const canvas = surface();
       const engine = await PoseLandmarker.createFromOptions(
         { wasmLoaderPath: file('vision_wasm_internal.js'), wasmBinaryPath },
         {
+          canvas,
           baseOptions: { modelAssetBuffer: new Uint8Array(net), delegate },
           runningMode: 'VIDEO',
           numPoses: 1,
@@ -58,7 +72,10 @@ async function create(onProgress, model) {
         },
       );
       URL.revokeObjectURL(wasmUrl);
-      return new Pose(engine, delegate, model);
+      const pose = new Pose(engine, delegate, model);
+      // A phone can take the graphics away, after a while in the background for one.
+      canvas.addEventListener('webglcontextlost', () => pose.drop());
+      return pose;
     } catch (e) { error = e; }
   }
   throw error;
@@ -83,6 +100,8 @@ async function download(url, onBytes) {
   return all;
 }
 
+const lost = (cause) => Object.assign(new Error('The body tracking stopped', { cause }), { name: 'CoachLostError' });
+
 class Pose {
   constructor(engine, delegate, model) {
     this.engine = engine;
@@ -90,6 +109,14 @@ class Pose {
     this.model = model;
     this.clock = 0; // the engine only accepts times that go up
     this.origin = 0;
+  }
+
+  /** Marks this one as broken, so that the next loadPose builds a new one. */
+  drop() {
+    if (this.lost) return;
+    this.lost = true;
+    loading.delete(this.model);
+    setTimeout(() => { try { this.engine.close(); } catch { /* gone already */ } });
   }
 
   /** Call before a new clip, so the last player's position is forgotten. */
@@ -108,7 +135,9 @@ class Pose {
     this.first ??= seconds;
     const ms = Math.max(this.clock + 1, Math.round(this.origin + (seconds - this.first) * 1000));
     this.clock = ms;
-    const result = this.engine.detectForVideo(canvas, ms);
+    if (this.lost) throw lost();
+    let result;
+    try { result = this.engine.detectForVideo(canvas, ms); } catch (e) { this.drop(); throw lost(e); }
     const lm = result.landmarks?.[0], world = result.worldLandmarks?.[0];
     if (!lm || !world) return { p: null, w: null };
     const aspect = canvas.width / canvas.height;

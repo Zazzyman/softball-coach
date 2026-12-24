@@ -2,36 +2,69 @@
 
 export const PICTURE = 640; // longest side of a stored picture
 
-/** Opens a video file and waits until its size and length are known. */
-export async function openVideo(file) {
+/**
+ * Opens a video file and waits until its first picture is there. Some iPhones
+ * stop at the length and size, and hold the pictures back until the video is
+ * played or moved, so it gets a nudge where that happens.
+ */
+export async function openVideo(file, patience = 20000) {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
+  for (const a of ['muted', 'playsinline']) video.setAttribute(a, '');
   video.preload = 'auto';
   const url = URL.createObjectURL(file);
-  video.src = url;
-  video.close = () => { video.removeAttribute('src'); video.load(); URL.revokeObjectURL(url); };
-  await new Promise((resolve, reject) => {
-    video.onloadeddata = resolve;
-    video.onerror = () => reject(new Error('unreadable'));
-    video.load();
-    setTimeout(() => reject(new Error('unreadable')), 20000);
-  });
+  video.close = () => { video.pause(); video.removeAttribute('src'); video.load(); URL.revokeObjectURL(url); };
+  const timers = [], signs = ['loadeddata', 'canplay', 'playing', 'timeupdate', 'seeked'];
+  try {
+    await new Promise((resolve, reject) => {
+      let open = false;
+      const look = () => { if (video.readyState >= 2 && video.videoWidth) { open = true; resolve(); } };
+      const nudge = async () => {
+        look();
+        if (open) return;
+        await video.play().catch(() => {});
+        if (open) return;
+        video.pause();
+        if (video.readyState >= 1) video.currentTime = 0.01;
+      };
+      for (const s of signs) video.addEventListener(s, look);
+      video.addEventListener('loadedmetadata', () => timers.push(setTimeout(nudge, 300)));
+      video.addEventListener('error', () => reject(new Error('unreadable')));
+      for (const ms of [1500, 4000, 8000]) timers.push(setTimeout(nudge, ms));
+      timers.push(setInterval(look, 500), setTimeout(() => reject(new Error('unreadable')), patience));
+      video.src = url;
+      video.load();
+    });
+  } catch (e) { video.close(); throw e; } finally { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); }
+  video.pause();
   if (!isFinite(video.duration)) { // some recordings only know their length at the end
     await seek(video, 1e7);
     await seek(video, 0);
   }
-  if (!video.videoWidth) { video.close(); throw new Error('unreadable'); }
   return video;
 }
 
+/**
+ * Moves a video to a time and waits for the picture there. A browser can say
+ * it has arrived just before the new picture shows, so this waits for that too
+ * where the browser tells.
+ */
 export async function seek(video, time) {
   const to = Math.min(Math.max(0, time), Math.max(0, (video.duration || time) - 0.001));
   if (Math.abs(video.currentTime - to) < 1e-4 && video.readyState >= 2) return;
+  const tells = video.requestVideoFrameCallback && (video.silent ?? 0) < 3;
   await new Promise((resolve) => {
-    const done = () => { clearTimeout(timer); video.removeEventListener('seeked', done); resolve(); };
+    let there = false, shown = false, late;
+    const done = () => { clearTimeout(timer); clearTimeout(late); video.removeEventListener('seeked', arrived); if (tells && !shown) video.cancelVideoFrameCallback(asked); resolve(); };
+    const arrived = () => {
+      there = true;
+      if (!tells || shown) return done();
+      late = setTimeout(() => { video.silent = (video.silent ?? 0) + 1; done(); }, 120);
+    };
+    const asked = tells && video.requestVideoFrameCallback(() => { shown = true; video.silent = 0; if (there) done(); });
     const timer = setTimeout(done, 3000);
-    video.addEventListener('seeked', done);
+    video.addEventListener('seeked', arrived);
     video.currentTime = to;
   });
 }

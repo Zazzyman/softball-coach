@@ -142,7 +142,7 @@ export async function add(kind, over) {
   }
 
   /** Reads the video: a quick look for the move, then every frame around it. */
-  async function readStep(start) {
+  async function readStep(start, again = false) {
     stop = new AbortController();
     const { signal } = stop;
     const status = h('p', { role: 'status' }, 'Getting ready…'), fill = h('i'), preview = h('canvas');
@@ -173,6 +173,7 @@ export async function add(kind, over) {
       confirmStep(clip, result);
     } catch (e) {
       if (e.name === 'AbortError' || gone) return;
+      if (e.name === 'CoachLostError' && !again) return readStep(start, true);
       console.error(e);
       frameStep(e.old ? OLD : e.name === 'CoachLoadError'
         ? 'Your video is fine, but the coach’s body tracking did not load. Check your connection and try again.'

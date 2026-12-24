@@ -5,14 +5,14 @@ import { ballLeaves, barrel, batMeets, clearPath, measureBat, restingBall, stead
 import { Track } from '../analysis/track.js';
 import { LM } from '../analysis/landmarks.js';
 import { MOVES, moveOf } from '../analysis/moves.js';
-import { file } from './landmarker.js';
+import { file, surface } from './landmarker.js';
 
 const SIZE = 448; // pixels of the square around the player that is searched
 const KINDS = { 'baseball bat': 'bat', 'sports ball': 'ball' };
 
 const open = () => ObjectDetector.createFromOptions(
   { wasmLoaderPath: file('vision_wasm_internal.js'), wasmBinaryPath: file('vision_wasm_internal.wasm') },
-  { baseOptions: { modelAssetPath: file('efficientdet_lite0.tflite'), delegate: 'CPU' }, runningMode: 'IMAGE', scoreThreshold: 0.08, maxResults: 12, categoryAllowlist: Object.keys(KINDS) },
+  { canvas: surface(), baseOptions: { modelAssetPath: file('efficientdet_lite0.tflite'), delegate: 'CPU' }, runningMode: 'IMAGE', scoreThreshold: 0.08, maxResults: 12, categoryAllowlist: Object.keys(KINDS) },
 );
 
 export const canReadBat = (clip) => !!MOVES[moveOf(clip)].bat;

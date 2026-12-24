@@ -228,11 +228,30 @@ export async function live() {
 
     const frame = (t) => {
       if (!running || gone) return;
-      if (video.videoWidth && t > last + 0.004) {
-        try { look(t); } catch (e) { return problem(e); }
+      if (video.videoWidth && t > last + 0.004 && !rebuilding) {
+        try { look(t); } catch (e) {
+          if (e.name !== 'CoachLostError' || rebuilt >= 3) return problem(e);
+          rebuild();
+        }
       }
       next();
     };
+
+    /** The phone took the body tracking away: starts it again and goes on. */
+    let rebuilding = false, rebuilt = 0;
+    function rebuild() {
+      rebuilding = true;
+      rebuilt++;
+      show('One moment', 'The body tracking is starting again.');
+      loadPose(() => {}, pose.model).then(async (fresh) => {
+        await fresh.restart();
+        if (!running || gone) return;
+        pose = fresh;
+        watcher.frames.length = 0;
+        rebuilding = false;
+        idle();
+      }).catch(problem);
+    }
 
     /** Swaps in the faster tracking when this phone cannot keep up. */
     function lighten() {
