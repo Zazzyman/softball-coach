@@ -2,10 +2,11 @@ import { dial, h, plural, topBar, when } from './dom.js';
 import { clips, goalFor, goalOf, judge, list, player, players, update } from '../store.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { checkById } from '../analysis/checks.js';
-import { aimed, milestone, summarize } from '../analysis/practice.js';
+import { aimed, summarize } from '../analysis/practice.js';
 import { tell } from '../analysis/compare.js';
 import { repList } from './home.js';
 import { celebrate } from './film.js';
+import { earned, medal, medalName } from './medals.js';
 
 /** How one practice went. */
 export async function session(id) {
@@ -27,13 +28,15 @@ export async function session(id) {
     const notes = [];
     // Something to be proud of, where there is something.
     const before = rows.filter((r) => r.kind === 'rep' && r.player === who.id && moveOf(r) === s.move && r.created < reps[0].created);
-    const round = milestone(before.length, before.length + reps.length), high = Math.max(...results.map((r) => r.score ?? 0));
+    const high = Math.max(...results.map((r) => r.score ?? 0));
+    // Of each row of medals only the highest one won here.
+    const won = [...new Map((await earned(who)).all.filter((m) => m.at >= reps[0].created && m.at <= reps.at(-1).created).map((m) => [m.row, m])).values()];
     const earlier = before.filter((r) => goalOf(r, goals, now)?.id === goal.id).map((r) => judge(r, goal).score ?? 0);
     const best = earlier.length >= 5 && high > Math.max(...earlier);
-    const proud = [round && `That makes ${round} ${w.reps} with your coach.`, best && `${high}% is your best match with this goal so far.`].filter(Boolean);
-    if (proud.length) final.append(h('p.proud', {}, proud.join(' ')));
+    if (best) final.append(h('p.proud', {}, `${high}% is your best match with this goal so far.`));
+    if (won.length) final.append(h('a.won', { href: '#medals', 'aria-label': `New: ${won.map(medalName).join(', ')}. See all medals` }, won.map((m) => h('div', {}, medal(m), h('span', {}, medalName(m))))));
     // The first look at a practice like that starts with a small film.
-    if (proud.length && !s.cheered && Date.now() - s.created < 864e5) cheer = { move: s.move, ...(best ? { score: high, title: 'Your best match yet' } : { count: round }) };
+    if ((best || won.length) && !s.cheered && Date.now() - s.created < 864e5) cheer = won.length ? { medals: won } : { score: high, title: 'Your best match yet' };
     if (s.only) {
       const { good, seen } = aimed(results, s.only);
       notes.push(h('section', {}, h('h2', {}, `You worked on: ${checkById[s.only].label.toLowerCase()}`), h('p', {}, seen ? `It matched your goal in ${good} of ${seen}.` : 'It could not be seen well enough to judge this time.')));

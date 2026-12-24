@@ -60,6 +60,18 @@ const picture = (src) => new Promise((resolve, reject) => {
   img.src = src;
 });
 
+/**
+ * The app's player going through a move, to show how it should look: like a
+ * clip, but painted straight from its pictures. Null where they are not to be had.
+ */
+export async function demo(sport, side) {
+  const shown = BASICS[sport] && await figures(sport);
+  if (!shown) return null;
+  const all = BASICS[sport].make(side, FPS), analysis = MOVES[sport].analyze(all, { side }), { times } = analysis;
+  const frames = all.filter((f) => f.t >= Math.min(...Object.values(times)) - 0.3 && f.t <= times.finish + 0.4);
+  return { width: 1024, height: 640, analysis, frames, paint: (ctx, i) => shown.paint(ctx, frames[i].t, side === 'L') };
+}
+
 /** Makes the basic goal for a sport and saves it as the one in use. */
 async function addBasic(sport, side, player) {
   const { name, make } = BASICS[sport], result = MOVES[sport].analyze(make(side, FPS), { side });

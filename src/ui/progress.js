@@ -4,6 +4,7 @@ import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { periods, practiceDays, trends } from '../analysis/practice.js';
 import { tell } from '../analysis/compare.js';
 import { columns, line } from './chart.js';
+import { medalStrip } from './medals.js';
 
 /** How a player's reps have changed, for one goal at a time. */
 export async function progress() {
@@ -65,7 +66,7 @@ export async function progress() {
   }
 
   el.append(topBar('Progress', null), h('p', {}, `${who.name === 'Me' ? 'You' : who.name}, ${sport === 'hitting' ? 'hitting' : 'pitching'}`),
-    ...(goals.length > 1 ? [select('goal-shown', 'Goal', goals.map((g) => [g.id, goalName(g)]), goal.id, (id) => { goal = goals.find((g) => g.id === id); draw(); })] : []), body);
+    ...(goals.length > 1 ? [select('goal-shown', 'Goal', goals.map((g) => [g.id, goalName(g)]), goal.id, (id) => { goal = goals.find((g) => g.id === id); draw(); })] : []), await medalStrip(who), body);
   const times = rows.filter((r) => r.kind === 'rep' && r.player === who.id && r.source === 'live').map((r) => r.created);
   if (times.length) el.append(calendar(times));
   draw();

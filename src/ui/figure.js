@@ -112,8 +112,8 @@ export class ClipView {
   /** Loads every picture so that play and scrubbing are smooth. */
   async ready() { await Promise.all(this.clip.frames.map((_, i) => this.picture(i))); }
 
-  /** path: { bat, from, to } draws where the barrel went, up to frame i. */
-  async show(i, { mark = [], ghost = null, body = true, path = null } = {}) {
+  /** path: { bat, from, to } draws where the barrel went, up to frame i; over(ctx, px, width) draws last. */
+  async show(i, { mark = [], ghost = null, body = true, path = null, over = null } = {}) {
     this.want = i;
     const img = await this.picture(i);
     if (this.want !== i) return;
@@ -129,6 +129,7 @@ export class ClipView {
     if (ghost) drawBody(ctx, ghost, px, { colour: COLOURS.goal, width, dashed: true, alpha: 0.95 });
     if (body) drawBody(ctx, clip.frames[i].p, px, { width, mark });
     if (path) drawPath(ctx, path, i, px, width);
+    over?.(ctx, px, (box.h * H) / 95);
     ctx.restore();
   }
 

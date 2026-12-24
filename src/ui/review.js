@@ -7,6 +7,7 @@ import { ClipView, bounds, fitBody, frameAt, matchTime, shaped } from './figure.
 import { controls } from './play.js';
 import { earlier } from './then.js';
 import { shareRep } from './share.js';
+import { board, drawInk } from './ink.js';
 
 const SKIPPED = { hidden: 'part of the body was hidden', angle: 'the camera angles are too different' };
 
@@ -19,7 +20,7 @@ export async function review(id) {
   const options = goalsLike(clip, all), chosen = goalOf(clip, all, active);
   const goal = chosen && await load(chosen.id), older = await earlier(clip, who);
   const back = clip.session ? `#session-${clip.session}` : '#home', stop = new AbortController();
-  let ghost = prefs().ghost && !!goal, path = prefs().path;
+  let ghost = prefs().ghost && !!goal, path = prefs().path, drawn = clip.drawn ?? [];
 
   const shape = 0.8;
   const mine = new ClipView(clip, { box: shaped(bounds(clip), clip, shape) });
@@ -35,9 +36,26 @@ export async function review(id) {
       theirs.show(j, { mark, path: path ? batPath(goal) : null });
       if (ghost) body = fitBody(goal.frames[j].p, goal, clip.frames[i].p, clip);
     }
-    mine.show(i, { mark, ghost: body, path: path ? batPath(clip) : null });
+    const ink = drawn.find((d) => d.t === clip.frames[i].t);
+    mine.show(i, { mark, ghost: body, path: path ? batPath(clip) : null, over: ink && ((ctx, px, width) => drawInk(ctx, ink.lines, px, width)) });
   });
   const { pause, jump, draw: paint } = play;
+
+  const drawings = h('div.drawings');
+  const showDrawings = () => drawings.replaceChildren(
+    h('button.plain', { type: 'button', onclick: async () => {
+      pause();
+      const i = frameAt(clip, play.now), { t } = clip.frames[i], name = `${who.name === 'Me' ? 'My' : `${who.name}’s`} ${w.rep}, ${when(clip.created)}`;
+      const lines = await board({ clip, box: mine.box, i, lines: drawn.find((d) => d.t === t)?.lines, name: name.replaceAll('’', ''), title: name });
+      if (!lines) return;
+      drawn = [...drawn.filter((d) => d.t !== t), ...(lines.length ? [{ t, lines }] : [])].sort((a, b) => a.t - b.t).slice(0, 12);
+      clip.drawn = drawn;
+      await update(id, { drawn: drawn.length ? drawn : undefined });
+      showDrawings();
+      play.to(t);
+    } }, icon('pen'), 'Draw on this frame'),
+    ...drawn.map((d, n) => h('button.link', { type: 'button', onclick: () => play.to(d.t) }, drawn.length > 1 ? `Drawing ${n + 1}` : 'Your drawing')));
+  showDrawings();
 
   // --- what to fix -----------------------------------------------------------
 
@@ -148,7 +166,7 @@ export async function review(id) {
     h('div.views', { class: goal ? 'views' : 'views one' },
       h('figure', {}, mine.canvas, h('figcaption', {}, 'You')),
       goal && h('figure', {}, theirs.canvas, h('figcaption', {}, 'Goal'))),
-    play.el,
+    play.el, drawings,
     h('div.toggles', {},
       goal && toggle('ghost', 'Goal outline on you', ghost, (v) => { ghost = v; }),
       w.bat && toggle('path', 'Bat path', path, (v) => { path = v; }),
@@ -171,7 +189,7 @@ export async function review(id) {
       const name0 = chosen ? goalName(chosen) : KINDS[clip.sport].find(([, m]) => m === move)[0];
       const answer = chosen ? await askWhich(`Use this ${w.rep} as your goal?`, `It can take the place of your “${name0}” goal, or be a goal of its own next to it.`, [['', 'Cancel'], ['both', 'Keep both'], ['replace', 'Replace', 'main']]) : 'both';
       if (!answer) return;
-      const { starred: _, goal: __, session: ___, note: ____, name, ...copy } = clip;
+      const { starred: _, goal: __, session: ___, note: ____, drawn: _____, name, ...copy } = clip;
       await save({ ...copy, id: answer === 'replace' ? chosen.id : newId(), kind: 'goal', name: answer === 'replace' ? name0 : freeName(name0, all), created: Date.now() });
       location.hash = '#home';
     } }, 'Make this my goal'), h('a.button.main', { href: '#live' }, 'Go again')));

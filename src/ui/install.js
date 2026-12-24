@@ -40,7 +40,7 @@ export const canKeep = () => !hosted() && !!navigator.serviceWorker?.controller 
 export const kept = async () => canKeep() && (await Promise.all(PARTS.map((n) => caches.match(file(n))))).every(Boolean);
 
 // Everything in art/. The small ones are wanted on any screen, the others now and then.
-const SMALL = ['hit.webp', 'pitch.webp', 'kit.webp', 'ball.webp', 'spin.webp'], LARGE = ['hit-wide.webp', 'pitch-wide.webp', 'park.webp', 'swing.bin', 'pitch.bin', ...['opening', 'rest', 'hit'].map((n) => `${n}.${filmType()}`)];
+const SMALL = ['hit.webp', 'pitch.webp', 'kit.webp', 'ball.webp', 'spin.webp', 'medal-gold.webp', 'medal-silver.webp', 'medal-bronze.webp'], LARGE = ['hit-wide.webp', 'pitch-wide.webp', 'park.webp', 'swing.bin', 'pitch.bin', ...['opening', 'rest', 'hit'].map((n) => `${n}.${filmType()}`)];
 /** Quietly puts the pictures on the phone, and the films too once the coach is there. */
 export async function keepArt() {
   if (!canKeep()) return;

@@ -20,7 +20,7 @@ export async function practiceOn(who, move, only, count) {
 export async function plan() {
   const { sport } = prefs(), who = await player(), goal = await goalFor(sport, who);
   const page = (...parts) => ({ el: h('section.page.plan', {}, topBar('Today’s practice', null), ...parts,
-    h('ul.menu', {}, row('#speed', 'Speed and time', 'Time a pitch, or a run to first, from a video', { tile: 'clock' }))) });
+    h('ul.menu', {}, row('#drills', 'All drills', 'What the coach looks for, shown by a player', { tile: 'book' }), row('#speed', 'Speed and time', 'Time a pitch, or a run to first, from a video', { tile: 'clock' }))) });
   if (!goal) return page(h('p', {}, 'The plan is built from how you compare with a goal. Pick one first.'), h('a.button.main', { href: '#home' }, 'Back to start'));
   const move = moveOf(goal), w = MOVES[move], [goals, reps, rows] = await Promise.all([clips('goal', sport, who), clips('rep', sport, who), list()]);
   const mine = reps.filter((r) => goalOf(r, goals, goal)?.id === goal.id).slice(0, 12);
@@ -43,7 +43,7 @@ export async function plan() {
   } else {
     for (const f of work) {
       const t = tell(f);
-      steps.push(step(`drill-${f.id}`, `Drill: ${lower(t.title)}`, `${t.fix} Do 10 slowly, then 10 at full speed.`));
+      steps.push(step(`drill-${f.id}`, `Drill: ${lower(t.title)}`, `${t.fix} Do 10 slowly, then 10 at full speed.`, { go: h('a.button.plain', { href: `#drill-${f.id}` }, 'See how') }));
       steps.push(step(`coach-${f.id}`, `10 ${w.reps} on that one thing`, `The coach only watches this: ${lower(t.label)}.`, { go: coach('Start', f.id, 10), did: now.some((s) => s.only === f.id) }));
     }
     steps.push(step('all', `Finish with 5 ${w.reps}`, 'The coach watches everything again.', { go: coach('Start', null, 5), did: now.some((s) => !s.only && s.target === 5) }));

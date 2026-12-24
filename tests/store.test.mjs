@@ -163,6 +163,30 @@ test('notes and timed pitches are in a backup, notes are not in a swing sent to 
   assert.ok(got && !('note' in got));
 });
 
+test('a coach’s drawing comes back with a swing, and medals are in a backup', async () => {
+  const me = await wipe();
+  await store.put({ ...me, name: 'Sam', auto: false, medals: { reps10: 5, nonsense: 1, weeks2: 'x' } });
+  const rep = clip({}), t = rep.frames[1].t, line = (colour) => ({ tool: 'line', colour, pts: [0.1, 0.2, 0.3, 0.4] });
+  await store.save(rep);
+  await store.update(rep.id, { note: 'Mine', drawn: [{ t: 9, lines: [line(1)] }] });
+  const kept = await backup();
+  // At the coach's: the swing arrives with what was drawn, and goes back with more.
+  const sent = await packRep((await store.clips('rep'))[0], null);
+  await wipe();
+  await open(sent);
+  const there = (await store.list()).find((r) => r.id === rep.id);
+  assert.deepEqual(there.drawn, [{ t: 9, lines: [line(1)] }]);
+  await store.update(rep.id, { drawn: [{ t, lines: [line(0), { tool: 'bomb', colour: 0, pts: [1, 2] }, { tool: 'pen', colour: 7, pts: [1, 2] }, { tool: 'pen', colour: 1, pts: [1, 'a'] }] }] });
+  const back = await packRep((await store.list()).find((r) => r.id === rep.id), null);
+  await wipe();
+  await open(kept);
+  assert.deepEqual((await store.players()).find((p) => p.id === me.id).medals, { reps10: 5 });
+  await open(back);
+  const got = (await store.list()).find((r) => r.id === rep.id);
+  assert.equal(got.note, 'Mine', 'what was there stays');
+  assert.deepEqual(got.drawn, [{ t, lines: [line(0)] }, { t: 9, lines: [line(1)] }].sort((x, y) => x.t - y.t));
+});
+
 test('a welcome link carries its words, and a damaged one is refused', () => {
   const said = { to: 'Zoë 🥎', from: 'Coach', note: 'Swing <b>hard</b>, have fun!' };
   assert.deepEqual(readWelcome(writeWelcome(said)), said);

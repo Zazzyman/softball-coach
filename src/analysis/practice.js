@@ -92,8 +92,39 @@ export function practiceDays(times, weeks = 6, now = Date.now()) {
   return { weeks: Array.from({ length: weeks }, (_, i) => week(weeks - 1 - i)), thisWeek: week(0).filter((d) => d.count).length, inRow, total: times.length };
 }
 
-/** The round number a player just passed, going from one total to the next, or null. */
-export const milestone = (before, after) => [1000, 750, 500, 250, 100, 50, 25].find((n) => before < n && after >= n) ?? null;
+/** What there is to earn, in four rows. Each number is what it takes. */
+export const MEDALS = [
+  { id: 'reps', title: 'Swings and pitches', one: 'swing or pitch', many: 'swings and pitches', more: 'swings or pitches', steps: [[10, 'bronze'], [50, 'bronze'], [100, 'silver'], [250, 'silver'], [500, 'gold'], [1000, 'gold']] },
+  { id: 'days', title: 'Practice days', one: 'practice day', many: 'practice days', steps: [[3, 'bronze'], [10, 'bronze'], [25, 'silver'], [50, 'silver'], [75, 'gold'], [100, 'gold']] },
+  { id: 'weeks', title: 'Weeks in a row', one: 'week in a row', many: 'weeks in a row', steps: [[2, 'bronze'], [3, 'bronze'], [4, 'silver'], [6, 'silver'], [8, 'gold'], [12, 'gold']] },
+  { id: 'match', title: 'Best match with a goal', one: 'percent', many: 'percent', steps: [[70, 'bronze'], [80, 'silver'], [90, 'gold']] },
+];
+
+/**
+ * Which medals a player has. reps: { created, live, score }, in any order;
+ * kept: what was earned before, { id: when }, so that deleting an old video
+ * never takes a medal away. Each comes back as { id, row, n, metal, at }, with
+ * at null while it is still open, and rows says how far along each row is.
+ */
+export function medals(reps, kept = {}) {
+  const sorted = [...reps].sort((a, b) => a.created - b.created), at = {}, have = { reps: 0, days: 0, weeks: 0, match: 0 };
+  const reach = (row, n, when) => { for (let k = have[row] + 1; k <= n; k++) at[`${row}${k}`] ??= when; have[row] = Math.max(have[row], n); };
+  let last = null, monday = null, inRow = 0;
+  for (const r of sorted) {
+    reach('reps', have.reps + 1, r.created);
+    if (r.score != null) reach('match', r.score, r.created);
+    if (!r.live) continue;
+    const d = day(r.created), start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+    if (+d !== last) { last = +d; reach('days', have.days + 1, r.created); }
+    if (+start === monday) continue;
+    // Rounded, because a week in which the clocks change is an hour off.
+    inRow = monday != null && Math.round((+start - monday) / 6048e5) === 1 ? inRow + 1 : 1;
+    monday = +start;
+    reach('weeks', inRow, r.created);
+  }
+  const all = MEDALS.flatMap(({ id: row, steps }) => steps.map(([n, metal]) => ({ id: `${row}${n}`, row, n, metal, at: kept[`${row}${n}`] ?? at[`${row}${n}`] ?? null })));
+  return { all, have };
+}
 
 /**
  * What changed between two reps, both judged against the same goal: put right,

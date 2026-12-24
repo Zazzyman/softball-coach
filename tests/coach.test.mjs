@@ -7,7 +7,7 @@ import { BAT, CHECKS, PHASES, coached } from '../src/analysis/checks.js';
 import { analyzeBunting } from '../src/analysis/bunting.js';
 import { KINDS, MOVES, freeName } from '../src/analysis/moves.js';
 import { ballLeaves, barrel, batMeets, clearPath, measureBat, restingBall, steady } from '../src/analysis/bat.js';
-import { aimed, changes, milestone, periods, practiceDays, spoken, summarize, trends } from '../src/analysis/practice.js';
+import { aimed, changes, medals, periods, practiceDays, spoken, summarize, trends } from '../src/analysis/practice.js';
 import { BASICS } from '../src/analysis/model.js';
 import { mph } from '../src/analysis/speed.js';
 import { Track } from '../src/analysis/track.js';
@@ -396,11 +396,22 @@ test('practice days are counted by week, from Monday', () => {
   assert.equal(practiceDays([], 4, now).inRow, 0);
 });
 
-test('round numbers are noticed once', () => {
-  assert.equal(milestone(20, 24), null);
-  assert.equal(milestone(20, 25), 25);
-  assert.equal(milestone(25, 30), null);
-  assert.equal(milestone(48, 103), 100);
+test('medals: each one is won once, on the day it was reached, and is never lost', () => {
+  const at = (d, h = 17, m = 9) => new Date(2026, m, d, h).getTime(); // from October 2026, where clocks change in many places
+  const rep = (created, score = null, live = true) => ({ created, score, live });
+  const won = (r) => Object.fromEntries(r.all.filter((x) => x.at).map((x) => [x.id, x.at]));
+  assert.deepEqual(won(medals([])), {});
+  const nine = Array.from({ length: 9 }, (_, i) => rep(at(20, 10) + i * 6e4, 60));
+  assert.deepEqual(won(medals(nine)), {});
+  const ten = [...nine, rep(at(20, 11), 83)];
+  assert.deepEqual(won(medals([...ten].reverse())), { reps10: at(20, 11), match70: at(20, 11), match80: at(20, 11) });
+  assert.deepEqual(medals(ten).have, { reps: 10, days: 1, weeks: 1, match: 83 });
+  // Four weeks in a row over the change of the clocks; videos from the camera roll do not count as practice.
+  const weeks = [rep(at(20)), rep(at(27)), rep(at(5, 17, 10)), rep(at(14, 17, 10), null, false), rep(at(9, 17, 10))];
+  assert.deepEqual(won(medals(weeks)), { days3: at(5, 17, 10), weeks2: at(27), weeks3: at(5, 17, 10), weeks4: at(9, 17, 10) });
+  const gap = [rep(at(1)), rep(at(20)), rep(at(27))];
+  assert.equal(medals(gap).have.weeks, 2);
+  assert.equal(won(medals([], { reps10: 5 })).reps10, 5, 'deleting videos takes nothing away');
 });
 
 test('then and now: what was put right, what is still off and what is new', () => {

@@ -2,8 +2,8 @@
 // and the moment after a personal best. A film never holds the app up: where it
 // is slow to arrive, or the phone will not play it, the app just goes on.
 import { BALL, SHAPE } from './art.js';
-import { countUp, dial, h } from './dom.js';
-import { MOVES } from '../analysis/moves.js';
+import { dial, h } from './dom.js';
+import { medal, medalName } from './medals.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TYPES = [['mp4', 'video/mp4; codecs="avc1.640028"'], ['webm', 'video/webm; codecs="vp9"']];
@@ -113,14 +113,13 @@ export async function rollIn(into) {
 export const skipRoll = () => { rolled = true; };
 
 /** Something to be proud of: the ball comes off the bat into the lens, and there it is. */
-export async function celebrate({ score = null, count = null, move, title }) {
+export async function celebrate({ score = null, medals = [], title = medals.length > 1 ? `${medals.length} new medals` : medals.map(medalName)[0] }) {
   if (calm() || document.hidden) return;
   const s = stage(null), video = await ready('hit', 1500);
   if (video) { s.el.append(video); if (await start(video)) await Promise.race([ended(video), s.over]); video.remove(); }
   s.el.classList.add('lit');
-  const number = count && h('b.count', {}, String(count));
-  s.el.append(h('div.reveal', {}, score != null ? dial(score) : number, h('strong', { role: 'status' }, score != null ? title : `${MOVES[move].reps} with your coach`), h('span', {}, 'Tap to see how it went')));
-  if (number) countUp(number, count, 1200);
+  s.el.append(h('div.reveal', {}, medals.length ? h('div.medals', { class: `medals of-${medals.length}` }, medals.map((m) => medal(m))) : dial(score),
+    h('strong', { role: 'status' }, title), h('span', {}, 'Tap to see how it went')));
   await Promise.race([wait(4200), new Promise((resolve) => { s.el.onclick = resolve; })]);
   await s.close(true);
 }

@@ -10,6 +10,8 @@ import { session } from './ui/session.js';
 import { keep } from './ui/keep.js';
 import { more } from './ui/more.js';
 import { plan } from './ui/plan.js';
+import { drill, drills } from './ui/drills.js';
+import { medals } from './ui/medals.js';
 import { speed } from './ui/speed.js';
 import { then } from './ui/then.js';
 import { gift, hi } from './ui/gift.js';
@@ -35,6 +37,9 @@ const screens = {
   backup: keep,
   more,
   plan,
+  drills,
+  drill: (id) => drill(id),
+  medals,
   speed,
   then,
   gift,
@@ -43,7 +48,7 @@ const screens = {
 
 // The bar at the bottom, and which part of it each screen belongs to.
 const TABS = [['home', 'Home', 'home'], ['plan', 'Practice', 'list'], ['live', 'Live'], ['progress', 'Progress', 'chart'], ['more', 'More', 'more']];
-const PLACE = { home: 'home', plan: 'plan', speed: 'plan', progress: 'progress', session: 'progress', more: 'more', players: 'more', goals: 'more', coach: 'more', backup: 'more', gift: 'more', rep: '', then: '' };
+const PLACE = { home: 'home', plan: 'plan', drills: 'plan', drill: 'plan', speed: 'plan', progress: 'progress', medals: 'progress', session: 'progress', more: 'more', players: 'more', goals: 'more', coach: 'more', backup: 'more', gift: 'more', rep: '', then: '' };
 const bar = h('nav.tabbar', { 'aria-label': 'Main', hidden: true }, TABS.map(([name, label, picture]) => (picture
   ? h('a', { href: `#${name}`, 'data-tab': name, onclick: again }, icon(picture), h('span', {}, label))
   : h('a.live-tab', { href: '#live', 'aria-label': 'Start live coaching' }, h('img', { src: 'art/ball.webp', alt: '', width: 76, height: 76 }), h('span', { 'aria-hidden': 'true' }, label)))));

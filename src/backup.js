@@ -4,7 +4,7 @@
 import { makeZip, openZip } from './zip.js';
 import { MOVES } from './analysis/moves.js';
 import { STRICT, checkById } from './analysis/checks.js';
-import { addPlayer, chooseGoal, clips, coachSettings, list, loadRaw, newId, player, players, put, remove, saveCoach, setPrefs } from './store.js';
+import { addPlayer, chooseGoal, clips, coachSettings, list, loadRaw, newId, player, players, put, remove, saveCoach, setPrefs, update } from './store.js';
 
 const MARK = 'softball-coach';
 const FORMAT = 1;
@@ -23,7 +23,7 @@ export async function pack(type, { ids = [], onProgress = () => {}, bare = false
   return makeZip(files());
 }
 
-const person = ({ id, name, bats, throws, created, goals, focus }) => ({ id, name, bats, throws, created, goals, focus });
+const person = ({ id, name, bats, throws, created, goals, focus, medals }) => ({ id, name, bats, throws, created, goals, focus, medals });
 
 /** Everything there is, or only goals and starred reps. */
 export async function backup({ only = false, onProgress } = {}) {
@@ -79,6 +79,8 @@ export async function open(blob, onProgress = () => {}) {
     } else if (!known.has(clip.meta.player)) clip.meta.player = me.id;
     const old = before.find((r) => r.id === clip.meta.id);
     if (!old || old.light) { await put(clip.meta, clip.row); out.clips++; }
+    // A swing that went to a coach and came back keeps everything, and gains what the coach drew on it.
+    else if (head.type === 'swing' && clip.meta.drawn) await update(old.id, { drawn: [...(old.drawn ?? []).filter((d) => !clip.meta.drawn.some((n) => n.t === d.t)), ...clip.meta.drawn].sort((a, b) => a.t - b.t).slice(0, 12) });
     out[clip.meta.kind] = clip.meta;
     if (clip.meta.kind === 'goal' && head.type !== 'backup') await chooseGoal(clip.meta);
     onProgress((i + 1) / order.length);
@@ -139,7 +141,7 @@ const numbers = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v])
 function cleanPlayer(p) {
   if (!ID.test(p?.id)) return null;
   const links = (o, test) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => test(k, v)));
-  return { id: p.id, name: text(p.name, 40)?.trim() || 'Player', bats: side(p.bats), throws: side(p.throws), created: num(p.created), goals: links(p.goals, (k, v) => ['hitting', 'pitching'].includes(k) && ID.test(v)), focus: links(p.focus, (k, v) => MOVES[k] && checkById[v]) };
+  return { id: p.id, name: text(p.name, 40)?.trim() || 'Player', bats: side(p.bats), throws: side(p.throws), created: num(p.created), goals: links(p.goals, (k, v) => ['hitting', 'pitching'].includes(k) && ID.test(v)), focus: links(p.focus, (k, v) => MOVES[k] && checkById[v]), medals: links(p.medals, (k, v) => /^(reps|days|weeks|match)\d{1,4}$/.test(k) && Number.isFinite(v)) };
 }
 const cleanSession = (s) => (ID.test(s?.id) && ID.test(s.player) && Number.isFinite(s.created) && MOVES[s.move]
   ? { id: s.id, kind: 'session', player: s.player, sport: MOVES[s.move].sport, move: s.move, goal: ID.test(s.goal) ? s.goal : null, target: num(s.target) ?? 0, ...(checkById[s.only] ? { only: s.only } : {}), created: s.created } : null);
@@ -148,6 +150,11 @@ const cleanSpeed = (s) => (ID.test(s?.id) && ID.test(s.player) && Number.isFinit
   ? { id: s.id, kind: 'speed', player: s.player, what: s.what, seconds: s.seconds, feet: s.feet, fps: num(s.fps) ?? 30, created: s.created } : null);
 
 const cleanMetrics = (m) => Object.fromEntries(Object.entries(m ?? {}).filter(([k, v]) => checkById[k] && Number.isFinite(v?.value) && Number.isFinite(v?.confidence)).map(([k, v]) => [k, { value: v.value, confidence: v.confidence }]));
+function cleanDrawn(all) {
+  const line = (l) => (['pen', 'line', 'ring'].includes(l?.tool) && [0, 1, 2].includes(l.colour) && Array.isArray(l.pts) && l.pts.length > 1 && l.pts.length <= 1300 && l.pts.every(Number.isFinite) ? { tool: l.tool, colour: l.colour, pts: [...l.pts] } : null);
+  const drawn = (Array.isArray(all) ? all : []).slice(0, 12).filter((d) => Number.isFinite(d?.t) && Array.isArray(d.lines)).map((d) => ({ t: d.t, lines: d.lines.slice(0, 60).map(line).filter(Boolean) })).filter((d) => d.lines.length);
+  return drawn.length ? { drawn } : {};
+}
 function cleanMeta(m) {
   const a = m?.analysis;
   if (!ID.test(m?.id) || !['goal', 'rep'].includes(m.kind) || !MOVES[a?.sport] || !Number.isFinite(m.created) || !(m.width > 0 && m.height > 0)) return null;
@@ -159,7 +166,7 @@ function cleanMeta(m) {
   return {
     id: m.id, kind: m.kind, sport: MOVES[a.sport].sport, side: side(m.side), source: m.source === 'live' ? 'live' : 'upload', created: m.created, width: m.width, height: m.height, analysis,
     player: ID.test(m.player) ? m.player : null, ...(m.kind === 'goal' ? { name: text(m.name, 40) } : {}),
-    ...(ID.test(m.goal) ? { goal: m.goal } : {}), ...(ID.test(m.session) ? { session: m.session } : {}), ...(m.starred ? { starred: true } : {}), ...(m.light ? { light: true } : {}), ...(text(m.note, 300) ? { note: text(m.note, 300) } : {}),
+    ...(ID.test(m.goal) ? { goal: m.goal } : {}), ...(ID.test(m.session) ? { session: m.session } : {}), ...(m.starred ? { starred: true } : {}), ...(m.light ? { light: true } : {}), ...(text(m.note, 300) ? { note: text(m.note, 300) } : {}), ...cleanDrawn(m.drawn),
     ...(m.thumb instanceof ArrayBuffer ? { thumb: m.thumb } : {}),
   };
 }

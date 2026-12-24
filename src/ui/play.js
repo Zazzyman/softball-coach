@@ -33,6 +33,8 @@ export function controls(clip, paint) {
     now = clip.analysis.times[phase] ?? clip.analysis.times[key];
     draw();
   }
+  /** Goes to a moment of its own, with nothing ringed. */
+  function to(t) { pause(); mark = []; now = t; draw(); }
   function pause() { playing = false; cancelAnimationFrame(raf); playButton.replaceChildren(icon('play')); playButton.setAttribute('aria-label', 'Play'); }
   function play() {
     playing = true;
@@ -58,7 +60,7 @@ export function controls(clip, paint) {
   return {
     el: [h('div.phases', { role: 'group', 'aria-label': 'Key moments' }, moments.map(([, b]) => b)),
       h('div.transport', {}, iconButton('prev', 'One frame back', () => step(-1)), playButton, iconButton('next', 'One frame on', () => step(1)), scrub, paceButton)],
-    draw, jump, pause,
+    draw, jump, to, pause,
     get now() { return now; },
     get playing() { return playing; },
     leave() { pause(); removeEventListener('keydown', keys); },

@@ -22,6 +22,12 @@ Everything runs on the phone itself. Videos are never uploaded.
   very first video of each move is always kept.
 - **Today's practice.** A warm-up, drills for what keeps going wrong, and reps with
   the coach on just that.
+- **Drills.** Everything the coach looks for, each shown in slow motion by the app's own
+  player, with a drill and a way to practice just that.
+- **Medals.** For swings and pitches, practice days, weeks in a row and the best match.
+  Deleting old videos never takes one away.
+- **Drawing.** Stop on any frame and draw on it with a pen, straight lines and circles.
+  Drawings stay with the video, also when a coach sends it back.
 - **Speed and time.** The speed of a pitch, or a run to first, from an ordinary
   video in which you mark two moments.
 - **Coach's settings.** Reword the tips, change how strict each check is, or turn
@@ -76,12 +82,12 @@ from the start page. iPhones need iOS 16.4 or newer.
 
 ## Pictures and films
 
-The ballpark, the ball, the example player, the short films and the icons were made
+The ballpark, the ball, the example player, the medals, the short films and the icons were made
 for this app in Blender, by the scripts in `scripts/art/`. No outside pictures are in
 them. `scripts/art/make.sh` makes them all again and says what it needs.
 
 `src/ui/film.js` plays the films: the opening on the first visit, the ball that rolls
-in behind the first screen, and one more after a personal best or a round number. They
+in behind the first screen, and one more after a personal best or a new medal. They
 are silent, a tap skips them, and they stay away when the phone asks for less motion.
 
 Files in `art/` and `vendor/` are kept on the phone and never asked for again, so give

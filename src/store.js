@@ -83,6 +83,8 @@ export async function player() {
   const all = await players(), { player: id } = prefs();
   return all.find((p) => p.id === id) ?? all[0];
 }
+/** What the coach calls a player: the first name, or nothing where there is none yet. */
+export const called = (who) => (['Me', 'Player'].includes(who.name) ? '' : who.name.trim().split(/\s+/)[0]);
 export async function addPlayer(about) {
   const row = { bats: 'R', throws: 'R', ...about, id: about.id ?? newId(), kind: 'player', created: about.created ?? Date.now() };
   await prepare();

@@ -1,6 +1,6 @@
 import { dial, face, h, icon, countUp, menu, plural, when } from './dom.js';
 import { kitPicture, scene, setupPicture } from './art.js';
-import { chooseGoal, clips, goalFor, goalOf, judge, load, player, prefs, setPrefs } from '../store.js';
+import { called, chooseGoal, clips, goalFor, goalOf, judge, load, player, prefs, setPrefs } from '../store.js';
 import { habits, lower, tell } from '../analysis/compare.js';
 import { basicButton, renewBasic } from './basics.js';
 import { hosted, installHelp, installed, isApple, isPhone } from './install.js';
@@ -9,8 +9,9 @@ import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { ClipView, bounds, frameAt, shaped } from './figure.js';
 import { KEY_MOMENT } from '../analysis/checks.js';
 import { rollIn } from './film.js';
+import { setup } from './setup.js';
 
-const READY = { hitting: 'Ready to hit?', slapping: 'Ready to slap?', bunting: 'Ready to bunt?', pitching: 'Ready to pitch?' };
+const READY = { hitting: 'Ready to hit', slapping: 'Ready to slap', bunting: 'Ready to bunt', pitching: 'Ready to pitch' };
 
 /** from: the scene to fade over from, when only that has changed. */
 export async function home(_, from = null) {
@@ -35,13 +36,16 @@ export async function home(_, from = null) {
     return { el, bare: true };
   }
 
+  // Whoever was welcomed by name, or has already begun, has been through this.
+  if (who.auto && !goals.length && !every.length && !p.met) return setup(who, sport, () => dispatchEvent(new HashChangeEvent('hashchange')));
+
   const tabs = h('div.tabs', { role: 'group', 'aria-label': 'What to work on' }, ['hitting', 'pitching'].map((s) =>
     h('button', { type: 'button', 'aria-pressed': String(s === sport), onclick: () => { if (s === sport) return; setPrefs({ sport: s }); again(); } }, s === 'hitting' ? 'Hitting' : 'Pitching')));
 
   const hero = h('div.hero.scene-on', { class: goal ? 'hero scene-on' : 'hero scene-on bare-hero' }, back,
     header(h('a.who', { href: '#players', 'aria-label': `Player: ${who.name}. Change player` }, face(who.name), h('span', {}, who.name))),
     h('div.hero-in', {}, tabs, h('div.hero-text', {}, goal
-      ? [h('h1', {}, READY[moveOf(goal)]),
+      ? [h('h1', {}, `${[READY[moveOf(goal)], called(who)].filter(Boolean).join(', ')}?`),
         h('p', {}, `Prop your phone up and go. After each ${move.rep}, your coach tells you the one thing to fix.`),
         h('div.stack', {},
           h('a.button.main', { href: '#live' }, icon('camera'), 'Start live coaching'),

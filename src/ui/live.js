@@ -1,5 +1,5 @@
 import { choice, h, icon, iconButton, plural, select, toast } from './dom.js';
-import { checksFor, clips, goalFor, judge, newId, player, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
+import { called, checksFor, clips, goalFor, judge, newId, player, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
 import { loadPose } from '../pose/landmarker.js';
 import { PICTURE, quickJpeg } from '../pose/extract.js';
 import { Watcher, framing } from '../live/watcher.js';
@@ -89,7 +89,7 @@ export async function live() {
   async function begin(button) {
     button.disabled = true;
     button.textContent = 'Starting…';
-    if (p.voice) wake('Okay.'); // speech has to start from a tap on phones
+    if (p.voice) wake(called(who) ? `Okay, ${called(who)}.` : 'Okay.'); // speech has to start from a tap on phones
     try {
       const model = p.tracking === 'auto' ? (p.slowPhone ? 'lite' : 'full') : p.tracking;
       const ready = loadPose((u) => { if (u < 1) button.textContent = `Loading the coach (${Math.round(u * 100)}%)`; }, model);
@@ -342,7 +342,7 @@ export async function live() {
         } else if (r.matches.length) {
           stanceState = 'done';
           show('Good stance', '', 'good');
-          if (!praised) say('Good stance.');
+          if (!praised) say(called(who) ? `Good stance, ${called(who)}.` : 'Good stance.');
           praised = true;
         }
       }
