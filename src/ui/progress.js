@@ -17,10 +17,10 @@ export async function progress() {
   let redraw = () => {};
 
   function draw() {
-    if (!goal) { body.replaceChildren(empty('Add a goal first', 'Then you can see how close you get to it.', '#goal', 'Add my goal video')); return; }
+    if (!goal) { body.replaceChildren(empty('Add a goal first', 'Then you can see how close you get to it.', '#goal', 'Add my goal video'), strip); return; }
     const w = MOVES[moveOf(goal)];
     const mine = reps.filter((r) => goalOf(r, goals, active)?.id === goal.id).map((r) => ({ ...r, result: judge(r, goal) }));
-    if (!mine.length) { body.replaceChildren(empty('Nothing here yet', `Your progress starts with your first ${w.reps}.`, '#live', 'Start live coaching')); return; }
+    if (!mine.length) { body.replaceChildren(empty('Nothing here yet', `Your progress starts with your first ${w.reps}.`, '#live', 'Start live coaching'), strip); return; }
     const { by, list: parts } = periods(mine), name = (p) => (by === 'week' ? `Week of ${day(p.start)}` : day(p.start));
     const problems = trends(parts), charts = [], shown = parts.filter((p) => p.score != null), wide = [];
 
