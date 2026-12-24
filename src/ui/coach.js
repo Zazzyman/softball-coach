@@ -69,7 +69,7 @@ export async function coach() {
 
   const list = () => rows.replaceChildren(...GROUPS[group][1].map(row));
   const draw = () => {
-    el.replaceChildren(topBar('Coach’s settings'),
+    el.replaceChildren(topBar('Coach’s settings', '#more'),
       h('p', {}, 'Make the app teach the way you do. These settings count for every player on this device.'),
       choice('strict', 'How much to mention', LEVELS, s.strict ?? 'normal', (v) => { s.strict = v; keep(); }),
       h('p.small', {}, 'Relaxed lets small differences go, which suits beginners. Strict brings up more.'),

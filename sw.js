@@ -1,6 +1,7 @@
-// Keeps a copy of the app on the device so it opens with no signal. The big
-// engine files never change under the same release, so they come from the copy;
-// everything else is fetched fresh when there is a good connection.
+// Keeps a copy of the app on the device so it opens with no signal. The engine
+// in vendor/ and the pictures and films in art/ never change under the same name,
+// so they come from the copy; a new one gets a new name. Everything else is
+// fetched fresh when there is a good connection.
 const CACHE = 'softball-coach-1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg'];
 
@@ -33,6 +34,6 @@ self.addEventListener('fetch', (e) => {
   };
   const copyFirst = () => saved().then((hit) => hit ?? fetch(e.request).then(keep));
   e.respondWith(e.request.mode === 'navigate' ? page()
-    : url.pathname.includes('/vendor/') || fromCopy.has(e.clientId) ? copyFirst()
+    : /\/(vendor|art)\//.test(url.pathname) || fromCopy.has(e.clientId) ? copyFirst()
       : fresh().catch(() => saved().then((hit) => hit ?? Response.error())));
 });

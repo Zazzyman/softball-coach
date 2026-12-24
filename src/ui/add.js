@@ -5,8 +5,10 @@ import { KINDS, MOVES, freeName, goalName, moveOf } from '../analysis/moves.js';
 import { Track } from '../analysis/track.js';
 import { KEY_MOMENT } from '../analysis/checks.js';
 import { clips, goalFor, newId, player, prefs, save, sideFor } from '../store.js';
-import { ClipView, frameAt } from './figure.js';
+import { LM } from '../analysis/landmarks.js';
+import { ClipView, POINTS, frameAt } from './figure.js';
 import { basicButton } from './basics.js';
+import { kitPicture } from './art.js';
 
 const SPAN = 12; // seconds of a long video that are read in one go
 
@@ -70,7 +72,7 @@ export async function add(kind, over) {
     body.replaceChildren(...[
       problem && h('p.problem', { role: 'alert' }, problem),
       kindMenu(),
-      h('label.drop', { for: 'file' }, icon('film'), h('strong', {}, 'Choose a video'), h('span', {}, 'From your photos or files')),
+      h('label.drop', { for: 'file' }, kitPicture(), icon('film'), h('strong', {}, 'Choose a video'), h('span', {}, 'From your photos or files')),
       input,
       h('ul.tips', {},
         h('li', {}, 'Filmed from the side, with the whole body in the picture'),
@@ -79,7 +81,7 @@ export async function add(kind, over) {
       isGoal && h('details.more', {}, h('summary', {}, `Where do I find a good ${w.rep}?`),
         h('p', {}, `Film a teammate or your own best one. For a player you saw online, play the ${w.rep} full screen and record your screen, then choose that recording here. Slow-motion clips from the side work best.`)),
       isGoal && !over && !goals.some((g) => g.analysis.basic) && h('div.panel', {}, h('h2', {}, 'No video yet?'),
-        h('p', {}, `The app can draw a simple, sound ${MOVES[sport].rep} to start with. Swap it for a real one any time.`), basicButton(sport, who, () => { location.hash = '#home'; })),
+        h('p', {}, `The app has a simple, sound ${MOVES[sport].rep} to start with. Swap it for a real one any time.`), basicButton(sport, who, () => { location.hash = '#home'; })),
     ].filter(Boolean));
   }
 
@@ -270,9 +272,9 @@ async function thumb(blob, p) {
   c.width = c.height = 144;
   // A square around the player.
   let cx = img.width / 2, cy = img.height / 2, s = Math.min(img.width, img.height);
-  if (p?.some((v, i) => i % 4 === 3 && v > 0.2)) {
-    const xs = [], ys = [];
-    for (let k = 0; k < 33; k++) if (p[k * 4 + 3] > 0.2) { xs.push(p[k * 4] * img.height); ys.push(p[k * 4 + 1] * img.height); }
+  const seen = p ? [LM.nose, ...POINTS].filter((k) => p[k * 4 + 3] > 0.2) : [];
+  if (seen.length) {
+    const xs = seen.map((k) => p[k * 4] * img.height), ys = seen.map((k) => p[k * 4 + 1] * img.height);
     cx = (Math.min(...xs) + Math.max(...xs)) / 2; cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     s = Math.min(s, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.25);
   }

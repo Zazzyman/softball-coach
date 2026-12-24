@@ -1,4 +1,4 @@
-import { ask, askWhich, h, icon, iconButton, menu, toast, topBar, when } from './dom.js';
+import { ask, askWhich, dial, h, icon, iconButton, menu, plural, toast, topBar, when } from './dom.js';
 import { batChecks, clips, goalFor, goalOf, goalsLike, judge, load, newId, player, players, prefs, remove, save, setPrefs, update } from '../store.js';
 import { compare, tell } from '../analysis/compare.js';
 import { BAT, KEY_MOMENT, checkById } from '../analysis/checks.js';
@@ -49,11 +49,13 @@ export async function review(id) {
       h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix), showMe(t));
   };
 
-  const notes = h('div.notes'), scoreBox = h('div.verdict'), batBox = h('div.notes.bat-notes');
+  const notes = h('div.notes'), scoreBox = h('div.verdict.card'), batBox = h('div.notes.bat-notes');
   let result = null;
   function refresh() {
     result = goal ? judge(clip, goal) : null;
-    scoreBox.replaceChildren(...(result?.score != null ? [h('b', {}, `${result.score}%`), h('span', {}, `match with ${options.length > 1 ? 'this' : 'your'} goal`)] : []));
+    scoreBox.replaceChildren(...(result?.score != null ? [dial(result.score), h('div', {}, h('h2', {}, `Match with ${options.length > 1 ? 'this' : 'your'} goal`),
+      h('p', {}, `${result.faults.length ? `${plural(result.faults.length, 'thing')} to fix` : 'Nothing to fix'}, ${result.matches.length} matched`))] : []));
+    scoreBox.hidden = result?.score == null;
     if (!goal) {
       notes.replaceChildren(h('section', {}, h('h2', {}, `No ${w.rep} goal to compare with yet`), h('p', {}, `If this is the ${w.rep} you want to repeat, make it your goal. Or add a video of someone else.`),
         h('a.button.plain', { href: '#goal' }, 'Add a goal video')));
@@ -142,7 +144,7 @@ export async function review(id) {
         if (!(await ask(`Delete this ${w.rep}?`, 'It cannot be brought back.', 'Delete'))) return;
         await remove(id); location.hash = back;
       })),
-    options.length > 1 && h('label.select', { for: 'against' }, h('span', {}, 'Compare with'), menu('against', options.map((g) => [g.id, goalName(g)]), chosen.id, async (g) => { await update(id, { goal: g }); dispatchEvent(new HashChangeEvent('hashchange')); })),
+    h('div.film-room', {}, options.length > 1 && h('label.select', { for: 'against' }, h('span', {}, 'Compare with'), menu('against', options.map((g) => [g.id, goalName(g)]), chosen.id, async (g) => { await update(id, { goal: g }); dispatchEvent(new HashChangeEvent('hashchange')); })),
     h('div.views', { class: goal ? 'views' : 'views one' },
       h('figure', {}, mine.canvas, h('figcaption', {}, 'You')),
       goal && h('figure', {}, theirs.canvas, h('figcaption', {}, 'Goal'))),
@@ -160,7 +162,7 @@ export async function review(id) {
         await update(id, { analysis, bat: null });
         refresh(); paint(); lookForBat();
         toast(`${named[0].toUpperCase()}${named.slice(1)} moved to this frame.`);
-      } }, `Set ${named} to this frame`)),
+      } }, `Set ${named} to this frame`))),
     goal && scoreBox, notes, w.bat && batBox,
     h('label.field.my-note', { for: 'note' }, h('span', {}, 'Your note'),
       h('textarea', { id: 'note', rows: 2, maxLength: 300, placeholder: `What did this ${w.rep} feel like?`, onchange: async (e) => { await update(id, { note: e.target.value.trim() || undefined }); toast('Note saved.'); } }, clip.note ?? '')),

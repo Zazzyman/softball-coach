@@ -5,6 +5,7 @@ import { list, newId, player, prefs, put, remove, setPrefs } from '../store.js';
 import { draw, openVideo, pictureSize, seek } from '../pose/extract.js';
 import { mph } from '../analysis/speed.js';
 import { sourceRate } from './add.js';
+import { kitPicture } from './art.js';
 import { line } from './chart.js';
 
 const KIND = {
@@ -37,7 +38,7 @@ export async function speed() {
       choice('timing', 'What are you timing?', [['pitch', 'A pitch'], ['run', 'Home to first']], what, (v) => { what = v; setPrefs({ timing: v }); start(); }),
       problem && h('p.problem', { role: 'alert' }, problem),
       what === 'pitch' && h('label.select', { for: 'feet' }, h('span', {}, 'Pitching distance'), menu('feet', [[35, '35 feet'], [40, '40 feet'], [43, '43 feet']], feet, (v) => { feet = v; setPrefs({ pitchFeet: v }); })),
-      h('label.drop', { for: 'file' }, icon('film'), h('strong', {}, 'Choose a video'), h('span', {}, 'From your photos, or film one now')), input,
+      h('label.drop', { for: 'file' }, kitPicture(), icon('film'), h('strong', {}, 'Choose a video'), h('span', {}, 'From your photos, or film one now')), input,
       h('ul.tips', {}, k.tips.map((t) => h('li', {}, t))),
       best && h('section.panel', {}, h('h2', {}, what === 'run' ? 'Your times' : 'Your speeds'), h('p', {}, h('b.big-number', {}, result(best)[0]), ` ${result(best)[1]}, your best, on ${day(best.created)}`), what === 'pitch' && past.length > 1 && chart,
         h('ul.menu', {}, past.slice(0, 15).map((s) => h('li', {}, h('div.menu-row', {}, h('div', {}, h('strong', {}, result(s).join(' ')), h('span', {}, day(s.created))),
@@ -74,14 +75,14 @@ export async function speed() {
   function done(fps, seconds) {
     const s = { id: newId(), kind: 'speed', player: who.id, what, seconds, feet: what === 'run' ? 60 : feet, fps, created: Date.now() }, m = mph(s), [big, small] = result(s);
     const odd = what === 'pitch' ? m.value > 80 || m.value < 18 : seconds < 2.2 || seconds > 8;
-    body.replaceChildren(h('div.verdict.first', {}, h('b', {}, big), h('span', {}, small)),
+    body.replaceChildren(h('div.verdict.card', {}, h('b', {}, big), h('div', {}, h('p', {}, small))),
       what === 'pitch' ? h('p', {}, `Between ${Math.round(m.low)} and ${Math.round(m.high)}, going by one picture either way. This is the average on the way to the plate. A radar gun reads the ball as it leaves the hand, so it shows a little more.`)
         : h('p', {}, `Good to about ${(1 / fps).toFixed(2)} seconds either way.`),
       ...(odd ? [h('p.problem', {}, 'That does not look right. Was the video in slow motion, or did one of the two moments slip?')] : []),
       h('div.row', {}, h('button.plain', { type: 'button', onclick: () => markStep(fps, null) }, 'Mark it again'), h('button.main', { type: 'button', onclick: async () => { await put(s); toast('Saved.'); start(); } }, 'Save it')));
   }
 
-  el.append(topBar('Speed and time'), body);
+  el.append(topBar('Speed and time', '#plan'), body);
   await start();
   return { el, shown: () => redraw(), leave: () => { gone = true; video?.close(); video = null; } };
 }

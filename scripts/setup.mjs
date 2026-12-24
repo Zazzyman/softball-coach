@@ -10,16 +10,14 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const vendor = join(root, 'vendor');
 const mp = join(root, 'node_modules/@mediapipe/tasks-vision');
-const font = (family) => join(root, 'node_modules/@fontsource', family, 'files');
+const font = join(root, 'node_modules/@fontsource-variable/mona-sans');
 
 const copies = [
   [join(mp, 'vision_bundle.mjs'), 'mediapipe/vision_bundle.mjs'],
   [join(mp, 'wasm/vision_wasm_internal.js'), 'mediapipe/vision_wasm_internal.js'],
   [join(mp, 'wasm/vision_wasm_internal.wasm'), 'mediapipe/vision_wasm_internal.wasm'],
-  [join(font('barlow'), '../LICENSE'), 'fonts/LICENSE'],
-  [join(font('barlow'), 'barlow-latin-400-normal.woff2'), 'fonts/barlow-400.woff2'],
-  [join(font('barlow'), 'barlow-latin-600-normal.woff2'), 'fonts/barlow-600.woff2'],
-  [join(font('barlow-condensed'), 'barlow-condensed-latin-700-normal.woff2'), 'fonts/barlow-condensed-700.woff2'],
+  [join(font, 'LICENSE'), 'fonts/LICENSE'],
+  [join(font, 'files/mona-sans-latin-wdth-normal.woff2'), 'fonts/mona-sans.woff2'],
 ];
 
 const models = [

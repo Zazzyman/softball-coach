@@ -1,6 +1,6 @@
 // A link that welcomes someone by name: making one, and opening one.
 import { choice, h, icon, toast, topBar } from './dom.js';
-import { ball } from './art.js';
+import { scene } from './art.js';
 import { installHelp, installed, isApple, isPhone } from './install.js';
 import { player, setPrefs, update } from '../store.js';
 import { clean, readWelcome, writeWelcome } from '../welcome.js';
@@ -21,7 +21,7 @@ export async function gift() {
     out.hidden = false;
     out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  return { el: h('section.page', {}, topBar('Give this app to someone'),
+  return { el: h('section.page', {}, topBar('Give this app to someone', '#more'),
     h('p', {}, 'Make a link that opens the app with a welcome in their name. They get their own empty app, and your videos stay with you.'),
     h('form.form', { onsubmit: make }, field('to', 'Their name', 40, { required: true }), field('from', 'From (if you like)', 40),
       h('label.field', { for: 'note' }, h('span', {}, 'A message (if you like)'), h('textarea', { id: 'note', rows: 3, maxLength: 200, oninput: (e) => { said.note = e.target.value; out.hidden = true; } })),
@@ -31,7 +31,7 @@ export async function gift() {
 /** Opening one. */
 export async function hi(code) {
   const said = readWelcome(code ?? ''), who = await player();
-  const start = { el: h('section.page', {}, topBar('Softball coach'), h('p', {}, 'That link did not come through whole, but the app is ready to use.'), h('a.button.main', { href: '#home' }, 'Start')) };
+  const start = { bare: true, el: h('section.page', {}, topBar('Softball coach'), h('p', {}, 'That link did not come through whole, but the app is ready to use.'), h('a.button.main', { href: '#home' }, 'Start')) };
   if (!said) return start;
   // The Home Screen app opens at this link every time, so it greets only once.
   if (!who.auto && installed()) { location.replace('#home'); return start; }
@@ -51,14 +51,15 @@ export async function hi(code) {
   const ask = h('section.band.form'), questions = () => ask.replaceChildren(h('h2', {}, 'Two quick questions'), ...sides, h('button.main', { type: 'button', onclick: begin }, 'Start'));
   if (add) ask.append(h('p', {}, 'Rather not?'), h('button.plain', { type: 'button', onclick: questions }, 'Go on in the browser')); else questions();
   return {
-    el: h('div.home.hi', {}, h('div.hero', {}, ball(), h('div.hero-in', {}, h('div.hero-text', {},
+    bare: true,
+    el: h('div.home.hi', {}, h('div.hero.scene-on', {}, scene('hitting'), h('div.hero-in', {}, h('div.hero-text', {},
       h('h1', {}, `Hi ${said.to}!`),
       said.note && h('p.message', {}, said.note),
       said.from && h('p', {}, `From ${said.from}`),
       h('p', {}, 'This is your own softball coach. It watches your swing or pitch through your phone’s camera and tells you what to fix.')))),
-    add && h('section.band', {}, h('h2', {}, 'First, put it on your Home Screen'),
+    h('div.sheet', {}, add && h('section.band', {}, h('h2', {}, 'First, put it on your Home Screen'),
       h('p', {}, isApple() ? 'Do this before anything else. Videos you save in Safari don’t move over to the Home Screen app.' : 'Then it opens like any other app, even with no signal.'), installHelp()),
-    ask),
+    ask)),
     leave: () => { if (manifest && !manifest.isConnected) document.head.append(manifest); },
   };
 }

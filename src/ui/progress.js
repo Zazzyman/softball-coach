@@ -1,4 +1,4 @@
-import { day, h, plural, select, topBar } from './dom.js';
+import { day, dial, h, plural, select, topBar } from './dom.js';
 import { clips, goalFor, goalOf, judge, list, player, prefs } from '../store.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { periods, practiceDays, trends } from '../analysis/practice.js';
@@ -26,7 +26,7 @@ export async function progress() {
     if (shown.length) {
       const now = shown.at(-1), before = shown.at(-2);
       const than = !before ? '' : now.score === before.score ? `, the same as the ${by} before` : `, ${now.score > before.score ? 'up' : 'down'} from ${before.score}% the ${by} before`;
-      match.append(h('p', {}, h('b.big-number', {}, `${now.score}%`), ` on average ${by === 'week' ? 'in the week of' : 'on'} ${day(now.start)}${than}.`));
+      match.append(h('div.verdict', {}, dial(now.score), h('p', {}, `On average ${by === 'week' ? 'in the week of' : 'on'} ${day(now.start)}${than}.`)));
       if (shown.length > 1) {
         const at = h('div.chart');
         match.append(at);
@@ -56,7 +56,7 @@ export async function progress() {
       wide.push(h('section', {}, h('h2', {}, 'Practices'), h('ul.menu', {}, practices.slice(0, 20).map(({ s, of }) => {
         const marks = of.map((r) => r.result.score).filter((v) => v != null);
         return h('li', {}, h('a', { href: `#session-${s.id}` }, h('div', {}, h('strong', {}, day(s.created)), h('span', {}, plural(of.length, w.rep, w.reps))),
-          marks.length > 0 && h('b.score', {}, `${Math.round(marks.reduce((a, b) => a + b, 0) / marks.length)}%`)));
+          marks.length > 0 && dial(Math.round(marks.reduce((a, b) => a + b, 0) / marks.length), 'mini')));
       }))));
     }
     body.replaceChildren(...wide);
@@ -64,7 +64,7 @@ export async function progress() {
     if (el.isConnected) redraw();
   }
 
-  el.append(topBar('Progress'), h('p', {}, `${who.name === 'Me' ? 'You' : who.name}, ${sport === 'hitting' ? 'hitting' : 'pitching'}`),
+  el.append(topBar('Progress', null), h('p', {}, `${who.name === 'Me' ? 'You' : who.name}, ${sport === 'hitting' ? 'hitting' : 'pitching'}`),
     ...(goals.length > 1 ? [select('goal-shown', 'Goal', goals.map((g) => [g.id, goalName(g)]), goal.id, (id) => { goal = goals.find((g) => g.id === id); draw(); })] : []), body);
   const times = rows.filter((r) => r.kind === 'rep' && r.player === who.id && r.source === 'live').map((r) => r.created);
   if (times.length) el.append(calendar(times));

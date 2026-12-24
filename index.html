@@ -2,23 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Softball coach</title>
-<meta name="claude:search" content="A softball coaching app for hitting and pitching. Upload a video of the swing or pitch you want, then swing in front of the camera and it says out loud what to fix, such as pulling out or dropping your shoulder. Reviews each rep side by side with the goal, frame by frame, with drills. Optic yellow with red stitching. Also a swing analyzer, pitching analyzer or batting trainer.">
+<meta name="claude:search" content="A softball coaching app for hitting and pitching. Upload a video of the swing or pitch you want, then swing in front of the camera and it says out loud what to fix, such as pulling out or dropping your shoulder. Reviews each rep side by side with the goal, frame by frame, with drills. Ballpark green with an optic yellow ball. Also a swing analyzer, pitching analyzer or batting trainer.">
 <!--csp-->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; font-src 'self'; form-action 'none'; base-uri 'none'">
 <!--/csp-->
-<meta name="theme-color" content="#e6f531">
+<meta name="theme-color" content="#061a15">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Softball">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="vendor/fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
-<main id="app"><div class="boot">Loading Softball coach…</div></main>
+<main id="app"><div class="boot"><i class="spinner"></i><span>Loading Softball coach…</span></div></main>
 <noscript>Softball coach needs JavaScript to run.</noscript>
 <script src="src/boot.js"></script>
 <script type="module" src="src/app.js"></script>

@@ -14,7 +14,7 @@ await stat(join(root, 'vendor/mediapipe/pose_landmarker_full.task')).catch(() =>
 });
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist);
-for (const name of ['src', 'vendor', 'icons', ...(hosted ? [] : ['manifest.webmanifest', 'sw.js'])]) {
+for (const name of ['src', 'vendor', 'art', 'icons', ...(hosted ? [] : ['manifest.webmanifest', 'sw.js'])]) {
   await cp(join(root, name), join(dist, name), { recursive: true });
 }
 let html = await readFile(join(root, 'index.html'), 'utf8');

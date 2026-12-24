@@ -9,8 +9,8 @@ import { MOVES, moveOf } from '../analysis/moves.js';
 import { tell } from '../analysis/compare.js';
 import { toJpeg } from '../pose/extract.js';
 
-const INK = '#1c1d12', BALL = '#e6f531', RED = '#c8102e';
-const HEAD = '"Barlow Condensed", "Arial Narrow", sans-serif', TEXT = 'Barlow, system-ui, sans-serif';
+const INK = '#0a1f19', PINE = '#0a2a22', BALL = '#dff02a', CHALK = '#f4f7f1', MIST = '#a9bdb4';
+const HEAD = '"Mona Sans", system-ui, sans-serif', TEXT = HEAD;
 const TYPES = [['video/mp4;codecs=avc1.42E01F', 'mp4'], ['video/mp4', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm', 'webm']];
 
 export function shareRep({ clip, goal, result, who, mine, theirs }) {
@@ -31,7 +31,7 @@ export function shareRep({ clip, goal, result, who, mine, theirs }) {
   });
 }
 
-const fonts = () => Promise.all([document.fonts?.load(`700 40px ${HEAD}`), document.fonts?.load(`600 20px ${TEXT}`), document.fonts?.load(`400 20px ${TEXT}`)]).catch(() => {});
+const fonts = () => Promise.all([document.fonts?.load(`700 40px ${HEAD}`), document.fonts?.load(`450 20px ${TEXT}`)]).catch(() => {});
 
 /** Writes text in lines no wider than width; returns where the next line goes. */
 function write(ctx, text, x, y, width, font, height, colour, most = 99) {
@@ -44,6 +44,25 @@ function write(ctx, text, x, y, width, font, height, colour, most = 99) {
   if (lines.length > most) { lines.length = most; lines[most - 1] = `${lines[most - 1].replace(/[.,]?\s?\S*$/, '')}…`; }
   lines.forEach((l, i) => ctx.fillText(l, x, y + i * height));
   return y + lines.length * height;
+}
+
+function pill(ctx, x, y, w, h, colour, r = h / 2) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  ctx.fillStyle = colour; ctx.fill();
+}
+/** The match with the goal, as the same ring the app shows. */
+function ring(ctx, score, x, y, r) {
+  ctx.lineWidth = r * 0.19; ctx.lineCap = 'round';
+  for (const [to, colour] of [[1, 'rgba(255,255,255,.14)'], [score / 100, BALL]]) { ctx.strokeStyle = colour; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * to); ctx.stroke(); }
+  ctx.font = `700 ${r * 0.62}px ${HEAD}`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(`${score}%`, x, y + r * 0.03);
+  ctx.textAlign = 'left';
+}
+/** The dark ground everything stands on. */
+function ground(ctx, W, H) {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#12402f'); g.addColorStop(0.5, PINE); g.addColorStop(1, '#061a15');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 }
 
 /** Puts the frame views side by side at the top, each with its name. */
@@ -59,9 +78,9 @@ async function panels(ctx, { views, clip, goal }, time, width, height, mark) {
     ctx.drawImage(c, x, (height - c.height * k) / 2, c.width * k, c.height * k);
     const name = n ? 'Goal' : 'You';
     ctx.font = `600 ${width / 40}px ${TEXT}`;
-    const pad = width / 80, wide = ctx.measureText(name).width + pad * 2;
-    ctx.fillStyle = BALL; ctx.fillRect(n * (each + 6) + pad, pad, wide, width / 26);
-    ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(name, n * (each + 6) + pad * 2, pad + width / 51);
+    const pad = width / 60, tall = width / 23, wide = ctx.measureText(name).width + pad * 2, left = n * (each + 6) + pad;
+    pill(ctx, left, pad, wide, tall, n ? CHALK : BALL);
+    ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(name, left + pad, pad + tall / 2);
   });
 }
 
@@ -71,21 +90,25 @@ async function poster(parts) {
   const c = document.createElement('canvas'), ctx = c.getContext('2d');
   /** Lays the words out; on the first pass only to learn how tall it gets. */
   const words = () => {
-    let y = write(ctx, title, pad, H0 + 40, text - 200, `700 60px ${HEAD}`, 62, INK) + 4;
-    if (score != null) { write(ctx, `${score}%`, W - pad - 150, H0 + 40, 160, `700 72px ${HEAD}`, 72, INK); write(ctx, 'match', W - pad - 150, H0 + 108, 160, `600 26px ${TEXT}`, 30, INK); y = Math.max(y, H0 + 142); }
-    if (!faults.length) y = write(ctx, parts.goal ? 'This one matched the goal.' : 'Not compared with a goal yet.', pad, y + 20, text, `400 32px ${TEXT}`, 42, INK);
+    let y = write(ctx, title, pad, H0 + 52, text - 220, `700 54px ${HEAD}`, 62, '#fff') + 4;
+    if (score != null) {
+      y = Math.max(write(ctx, 'Match with the goal', pad, y + 4, text - 220, `450 29px ${TEXT}`, 38, MIST), H0 + 214);
+      ring(ctx, score, W - pad - 82, H0 + 130, 74);
+    }
+    if (!faults.length) y = write(ctx, parts.goal ? 'This one matched the goal.' : 'Not compared with a goal yet.', pad, y + 20, text, `450 32px ${TEXT}`, 42, CHALK);
     for (const [n, f] of faults.entries()) {
       const t = tell(f);
-      ctx.fillStyle = RED; ctx.fillRect(pad, y + 28, 8, 40);
-      y = write(ctx, t.title, pad + 26, y + 24, text - 26, `700 ${n ? 42 : 50}px ${HEAD}`, n ? 46 : 54, INK);
-      y = write(ctx, t.fix, pad + 26, y + 4, text - 26, `400 30px ${TEXT}`, 39, INK);
+      pill(ctx, pad, y + 30, 48, 48, n ? 'rgba(255,255,255,.12)' : BALL);
+      ctx.font = `700 26px ${HEAD}`; ctx.fillStyle = n ? '#fff' : INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n + 1), pad + 24, y + 55); ctx.textAlign = 'left';
+      y = write(ctx, t.title, pad + 72, y + 30, text - 72, `680 ${n ? 38 : 43}px ${HEAD}`, n ? 46 : 51, '#fff');
+      y = write(ctx, t.fix, pad + 72, y + 4, text - 72, `430 29px ${TEXT}`, 40, MIST);
     }
-    return write(ctx, 'Made with Softball coach', pad, y + 36, text, `600 24px ${TEXT}`, 30, INK) + 36;
+    return write(ctx, 'Made with Softball coach', pad, y + 44, text, `600 24px ${TEXT}`, 30, BALL) + 40;
   };
   c.width = W; c.height = 10;
   const H = Math.round(words());
   c.height = H;
-  ctx.fillStyle = BALL; ctx.fillRect(0, 0, W, H);
+  ground(ctx, W, H);
   words();
   const t = faults[0] && tell(faults[0]);
   await panels(ctx, parts, clip.analysis.times[t?.phase] ?? clip.analysis.times[KEY_MOMENT[moveOf(clip)]], W, H0, t?.joints ?? []);
@@ -107,14 +130,15 @@ async function film(parts, [mimeType, ext], onProgress, signal) {
   const total = playing + 500 + faults.length * STOP;
   const draw = async (ms) => {
     const n = ms < playing + 500 ? -1 : Math.min(faults.length - 1, Math.floor((ms - playing - 500) / STOP)), t = n >= 0 && faults.length ? tell(faults[n]) : null;
-    ctx.fillStyle = BALL; ctx.fillRect(0, 0, W, H);
+    ground(ctx, W, H);
     await panels(ctx, parts, t ? times[t.phase] : Math.min(last, first + (ms / 1000) * SLOW * stretch), W, H0, t?.joints ?? []);
     if (t) {
-      const y = write(ctx, t.title, 28, H0 + 24, W - 56, `700 44px ${HEAD}`, 46, INK, 2);
-      write(ctx, t.fix, 28, y + 8, W - 56, `400 25px ${TEXT}`, 32, INK, 5);
+      const y = write(ctx, t.title, 32, H0 + 30, W - 64, `700 37px ${HEAD}`, 43, '#fff', 2);
+      write(ctx, t.fix, 32, y + 8, W - 64, `450 24px ${TEXT}`, 33, MIST, 5);
     } else {
-      const y = write(ctx, title, 28, H0 + 24, W - 56, `700 44px ${HEAD}`, 46, INK, 2);
-      write(ctx, score == null ? 'Slow motion' : `${score}% match with the goal, in slow motion`, 28, y + 8, W - 56, `400 25px ${TEXT}`, 32, INK);
+      if (score != null) ring(ctx, score, W - 104, H0 + 104, 62);
+      const y = write(ctx, title, 32, H0 + 38, W - (score == null ? 64 : 230), `700 37px ${HEAD}`, 43, '#fff', 3);
+      write(ctx, score == null ? 'Slow motion' : 'Match with the goal, in slow motion', 32, y + 8, W - (score == null ? 64 : 230), `450 24px ${TEXT}`, 33, MIST);
     }
   };
   await draw(0);

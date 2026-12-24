@@ -11,13 +11,13 @@ export async function goals() {
   async function draw() {
     const [all, now] = await Promise.all([clips('goal', sport, who), goalFor(sport, who)]);
     const kinds = KINDS[sport].map(([name]) => name);
-    el.replaceChildren(topBar(sport === 'hitting' ? 'Hitting goals' : 'Pitching goals'),
+    el.replaceChildren(topBar(sport === 'hitting' ? 'Hitting goals' : 'Pitching goals', '#more'),
       h('p', {}, sport === 'hitting'
         ? 'Keep one goal each for your full swing, slap and bunt. The coach compares you with the one in use.'
         : 'Keep one goal for each pitch you throw. The coach compares you with the one in use.'),
       h('ul.goals', {}, all.map((g) => h('li', {}, thumb(g),
         h('div', {}, h('h2', {}, goalName(g)),
-          h('span', {}, [g.analysis.basic ? 'Drawn by the app, to start with' : kinds.includes(goalName(g)) ? '' : `Coached as a ${MOVES[moveOf(g)].rep}`, g.id === now.id ? 'In use' : ''].filter(Boolean).join('. ')),
+          g.id === now.id && h('b.in-use', {}, 'In use'), h('span', {}, g.analysis.basic ? 'Made by the app, to start with' : kinds.includes(goalName(g)) ? '' : `Coached as a ${MOVES[moveOf(g)].rep}`),
           h('div.links', {},
             g.id !== now.id && h('button.link', { type: 'button', onclick: async () => { await chooseGoal(g); draw(); } }, 'Use this one'),
             h('button.link', { type: 'button', onclick: async () => { const name = await askText('Rename this goal', 'Name', goalName(g), 'Save'); if (name) { await update(g.id, { name }); draw(); } } }, 'Rename'),

@@ -1,10 +1,11 @@
-import { h, plural, topBar, when } from './dom.js';
-import { clips, goalFor, goalOf, judge, list, player, players } from '../store.js';
+import { dial, h, plural, topBar, when } from './dom.js';
+import { clips, goalFor, goalOf, judge, list, player, players, update } from '../store.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { checkById } from '../analysis/checks.js';
 import { aimed, milestone, summarize } from '../analysis/practice.js';
 import { tell } from '../analysis/compare.js';
 import { repList } from './home.js';
+import { celebrate } from './film.js';
 
 /** How one practice went. */
 export async function session(id) {
@@ -15,19 +16,24 @@ export async function session(id) {
   const [goals, now] = await Promise.all([clips('goal', s.sport, who), goalFor(s.sport, who)]);
   const reps = rows.filter((r) => r.kind === 'rep' && r.session === id).sort((a, b) => a.created - b.created);
   if (!reps.length) return gone();
+  let cheer = null;
   const w = MOVES[s.move], goal = goalOf({ ...reps[0], goal: s.goal }, goals, now);
   const parts = [topBar(`Practice, ${when(s.created)}`)];
   if (goal) {
     const results = reps.map((r) => judge(r, goal)), sum = summarize(results);
-    parts.push(h('div.verdict.first', {}, h('b', {}, String(sum.count)), h('span', {}, sum.count === 1 ? w.rep : w.reps), ...(sum.score != null ? [h('b', {}, `${sum.score}%`), h('span', {}, 'average match')] : [])));
-    if (goals.length > 1) parts.push(h('p.small', {}, `Compared with your goal “${goalName(goal)}”`));
+    const final = h('div.final', {}, sum.score != null ? dial(sum.score) : h('b.count', {}, String(sum.count)),
+      h('p', {}, h('strong', {}, plural(sum.count, w.rep, w.reps)), sum.score != null ? `, average match with ${goals.length > 1 ? `your goal “${goalName(goal)}”` : 'your goal'}` : ''));
+    parts.push(final);
     const notes = [];
     // Something to be proud of, where there is something.
     const before = rows.filter((r) => r.kind === 'rep' && r.player === who.id && moveOf(r) === s.move && r.created < reps[0].created);
     const round = milestone(before.length, before.length + reps.length), high = Math.max(...results.map((r) => r.score ?? 0));
     const earlier = before.filter((r) => goalOf(r, goals, now)?.id === goal.id).map((r) => judge(r, goal).score ?? 0);
-    const proud = [round && `That makes ${round} ${w.reps} with your coach.`, earlier.length >= 5 && high > Math.max(...earlier) && `${high}% is your best match with this goal so far.`].filter(Boolean);
-    if (proud.length) notes.push(h('p.proud', {}, proud.join(' ')));
+    const best = earlier.length >= 5 && high > Math.max(...earlier);
+    const proud = [round && `That makes ${round} ${w.reps} with your coach.`, best && `${high}% is your best match with this goal so far.`].filter(Boolean);
+    if (proud.length) final.append(h('p.proud', {}, proud.join(' ')));
+    // The first look at a practice like that starts with a small film.
+    if (proud.length && !s.cheered && Date.now() - s.created < 864e5) cheer = { move: s.move, ...(best ? { score: high, title: 'Your best match yet' } : { count: round }) };
     if (s.only) {
       const { good, seen } = aimed(results, s.only);
       notes.push(h('section', {}, h('h2', {}, `You worked on: ${checkById[s.only].label.toLowerCase()}`), h('p', {}, seen ? `It matched your goal in ${good} of ${seen}.` : 'It could not be seen well enough to judge this time.')));
@@ -40,13 +46,13 @@ export async function session(id) {
       const t = tell(sum.next);
       notes.push(h('article', {}, h('span.flag', {}, 'Work on this next'), h('h2', {}, t.title), h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix)));
     } else notes.push(h('section', {}, h('h2', {}, 'Nothing kept going wrong'), h('p', {}, 'Your last ones matched your goal. Try it at full speed, or against live pitching.')));
-    const best = reps[sum.best];
-    if (best && !best.light && sum.count > 1) notes.push(h('section', {}, h('h2', {}, `Your best ${w.rep}`), repList([best], goals, now)));
+    const top = reps[sum.best];
+    if (top && !top.light && sum.count > 1) notes.push(h('section', {}, h('h2', {}, `Your best ${w.rep}`), repList([top], goals, now)));
     parts.push(h('div.notes', {}, notes));
   } else {
     parts.push(h('p', {}, `${plural(reps.length, w.rep, w.reps)} recorded. Open your best one and make it your goal, or add a video of someone else.`));
   }
   parts.push(h('section', {}, h('h2', {}, `Every ${w.rep}`), repList([...reps].reverse(), goals, now, 30)),
     h('div.row', {}, h('a.button.plain', { href: '#home' }, 'Done'), goal && h('a.button.plain', { href: '#progress' }, 'See your progress'), h('a.button.main', { href: '#live' }, 'Go again')));
-  return { el: h('section.page.session', {}, parts) };
+  return { el: h('section.page.session', { class: goal ? 'page session' : 'page' }, parts), shown: () => { if (cheer) { update(id, { cheered: true }); celebrate(cheer); } } };
 }

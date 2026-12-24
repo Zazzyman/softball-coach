@@ -1,8 +1,8 @@
 import { BONES, LM } from '../analysis/landmarks.js';
 import { KEY_MOMENT } from '../analysis/checks.js';
 
-export const COLOURS = { body: '#e6f531', goal: '#ffffff', fault: '#ff3b30', bat: '#5cc8ff' };
-const POINTS = [...new Set(BONES.flat())];
+export const COLOURS = { body: '#dff02a', goal: '#ffffff', fault: '#ff3b30', bat: '#5cc8ff' };
+export const POINTS = [...new Set(BONES.flat())];
 
 /**
  * Draws a body as lines. toPx maps a point { x, y } in picture heights to

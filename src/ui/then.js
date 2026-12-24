@@ -39,9 +39,9 @@ export async function then(ids) {
   } else notes.append(h('p', {}, 'Add a goal and the coach will also say what changed between these two.'));
 
   const el = h('section.page.review', {}, topBar('Then and now', `#rep-${id}`),
-    older.length > 1 && h('label.select', { for: 'then' }, h('span', {}, 'Look back at'), menu('then', older.map((r, i) => [r.id, `${when(r.created)}${i ? '' : ', your first'}${r.starred ? ', starred' : ''}`]), was.id, (v) => { location.replace(`#then-${id}~${v}`); })),
+    h('div.film-room', {}, older.length > 1 && h('label.select', { for: 'then' }, h('span', {}, 'Look back at'), menu('then', older.map((r, i) => [r.id, `${when(r.created)}${i ? '' : ', your first'}${r.starred ? ', starred' : ''}`]), was.id, (v) => { location.replace(`#then-${id}~${v}`); })),
     h('div.views', {}, h('figure', {}, old.canvas, h('figcaption', {}, day(was.created) === day(clip.created) ? 'Then' : day(was.created))), h('figure', {}, mine.canvas, h('figcaption', {}, 'Now'))),
-    play.el, notes, h('div.row', {}, h('a.button.plain', { href: '#progress' }, 'See your progress'), h('a.button.main', { href: '#live' }, 'Go again')));
+    play.el), notes, h('div.row', {}, h('a.button.plain', { href: '#progress' }, 'See your progress'), h('a.button.main', { href: '#live' }, 'Go again')));
   play.draw();
   mine.ready().catch(() => {}); old.ready().catch(() => {});
   return { el, leave: () => { play.leave(); mine.dispose(); old.dispose(); } };

@@ -1,63 +1,63 @@
-/** A softball seen close up, seams and stitches drawn from the real curve. */
-export function ball() {
-  const R = 200, C = 200;
-  const seam = (side) => {
-    // One seam as an arc of a circle whose middle sits outside the ball.
-    const cx = C + side * 262, r = 178;
-    const pts = [];
-    for (let a = -62; a <= 62; a += 1) {
-      const t = (a * Math.PI) / 180;
-      pts.push([cx - side * r * Math.cos(t), C + r * Math.sin(t), t]);
-    }
-    return { pts, cx, side };
-  };
-  const inside = ([x, y]) => Math.hypot(x - C, y - C) < R - 3;
-  let lines = '', stitches = '';
-  for (const { pts, side } of [seam(-1), seam(1)]) {
-    const on = pts.filter(inside);
-    lines += `<path d="M${on.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}" fill="none" stroke="#a9b414" stroke-width="2.5"/>`;
-    on.forEach(([x, y, t], i) => {
-      if (i % 5 !== 2) return;
-      const n = [-side * Math.cos(t), Math.sin(t)], along = [side * Math.sin(t), Math.cos(t)];
-      for (const s of [-1, 1]) {
-        const x1 = x + n[0] * 2.5 * s, y1 = y + n[1] * 2.5 * s;
-        const x2 = x + n[0] * 17 * s + along[0] * 9, y2 = y + n[1] * 17 * s + along[1] * 9;
-        stitches += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
-      }
-    });
-  }
-  const wrap = document.createElement('div');
-  wrap.className = 'ball';
-  wrap.innerHTML = `<svg viewBox="0 0 400 400" aria-hidden="true">
-    <defs><radialGradient id="shine" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#f6ff6b"/><stop offset=".55" stop-color="#e2f02c"/><stop offset="1" stop-color="#b3bf17"/></radialGradient></defs>
-    <circle cx="200" cy="200" r="200" fill="url(#shine)"/>${lines}
-    <path d="${stitches}" stroke="#c8102e" stroke-width="5.500" stroke-linecap="round" fill="none"/></svg>`;
-  return wrap;
+// The pictures: a ballpark in the evening, made for this app, and the drawing
+// that shows where the phone goes.
+import { h } from './dom.js';
+
+const SCENES = { hitting: 'art/hit.webp', pitching: 'art/pitch.webp' }, WIDE = { hitting: 'art/hit-wide.webp', pitching: 'art/pitch-wide.webp' };
+
+/** The ballpark behind a first screen. from: the scene it fades over from. */
+export function scene(sport, from = null) {
+  // A wide screen has a wide picture of its own.
+  const img = (s, extra = {}) => h('picture', extra, h('source', { media: '(min-width: 760px)', srcset: WIDE[s] }), h('img', { src: SCENES[s], alt: '', decoding: 'sync' }));
+  const el = from && from !== sport
+    ? h('div.scene', {}, img(from), img(sport, { class: 'over' }))
+    : h('div.scene.still', {}, img(sport));
+  const watch = new ResizeObserver(() => frame(el));
+  watch.observe(el);
+  return el;
 }
 
-/** Where to stand the phone, seen from above. */
+// Where the ball lies in the pictures and at the end of the film, as shares of
+// their size, and their shape. The ball is a third of a phone's width across.
+export const BALL = { x: 0.49, y: 0.48 }, SHAPE = 840 / 1820;
+/** Lays the picture so that the ball lies in the space above the words, whatever the phone. */
+function frame(el) {
+  const hero = el.parentElement, words = hero?.querySelector('.hero-text');
+  if (!words || innerWidth >= 760) { el.classList.remove('framed'); return; }
+  const low = (e) => (e ? e.offsetTop + e.offsetHeight : 0), tabs = hero.querySelector('.tabs'), top = tabs ? low(tabs) : Math.max(24, low(hero.querySelector('.top')) - 22);
+  const wide = hero.offsetWidth, middle = top + (words.offsetTop - top) * 0.5;
+  const height = Math.max(wide / SHAPE, middle / BALL.y), width = height * SHAPE;
+  const set = (k, v) => el.style.setProperty(k, `${v.toFixed(1)}px`);
+  set('--w', width); set('--h', height); set('--x', (wide - width) * BALL.x); set('--y', middle - height * BALL.y); set('--words', words.offsetTop);
+  el.classList.add('framed');
+}
+export const kitPicture = () => h('img', { src: 'art/kit.webp', alt: '', decoding: 'async' });
+
+/** A ball that spins while something is on its way. */
+export const spinner = () => h('i.spinner', { 'aria-hidden': 'true' });
+
+/** Where to stand the phone, seen from above, on a chalk board. */
 export function setupPicture(sport) {
-  const wrap = document.createElement('div');
-  wrap.className = 'setup-picture';
-  const hit = sport === 'hitting';
-  // People seen from above: shoulders, cap and brim, feet, and the bat or arm.
-  const person = (extra) => `<g stroke="#1c1d12" stroke-width="2.5" stroke-linejoin="round">${extra}
-      <rect x="-27" y="-11" width="54" height="22" rx="11" fill="#fff"/>
-      <path d="M-8 6a12 12 0 0 1 16 0l1 11H-9z" fill="#c8102e"/><circle r="11" fill="#c8102e"/></g>`;
-  const text = (x, y, words, anchor = 'start') => `<text x="${x}" y="${y}" text-anchor="${anchor}">${words}</text>`;
-  wrap.innerHTML = `<svg viewBox="0 0 360 220" role="img" aria-label="${hit ? 'Seen from above: the phone stands across the plate, facing the batter’s chest.' : 'Seen from above: the phone stands on the throwing-arm side, level with the pitcher.'}">
-    <rect width="360" height="220" fill="#c9783f"/><rect width="360" height="22" fill="#5f8f2f"/>
-    <path d="M131 184 58 46M157 184l${hit ? 73 : 110}-138" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 6"/>
-    <path d="M236 78h92m-15-10 15 10-15 10" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    ${text(236, 62, hit ? 'to the pitcher' : 'to the catcher')}
+  const wrap = h('div.setup-picture'), hit = sport === 'hitting';
+  // People seen from above: shoulders, cap and brim, and the bat or arm.
+  const person = (extra) => `${extra}<rect x="-25" y="-10" width="50" height="20" rx="10" fill="#f4f7f1"/><path d="M-8 5a10.500 10.500 0 0 1 16 0l1 10.500H-9z" fill="#c8102e"/><circle r="10.500" fill="#e0243f"/><circle r="2" fill="#fff" opacity=".7"/>`;
+  const text = (x, y, words, anchor = 'start', more = '') => `<text x="${x}" y="${y}" text-anchor="${anchor}" ${more}>${words}</text>`;
+  wrap.innerHTML = `<svg viewBox="0 0 360 236" role="img" aria-label="${hit ? 'Seen from above: the phone stands across the plate, facing the batter’s chest.' : 'Seen from above: the phone stands on the throwing-arm side, level with the pitcher.'}">
+    <defs><radialGradient id="turf" cx=".42" cy=".25" r=".95"><stop offset="0" stop-color="#17533f"/><stop offset="1" stop-color="#08231c"/></radialGradient>
+      <radialGradient id="clay" cx=".5" cy=".4" r=".62"><stop offset="0" stop-color="#b0633a"/><stop offset="1" stop-color="#8a4727"/></radialGradient>
+      <linearGradient id="view" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#dff02a" stop-opacity=".5"/><stop offset="1" stop-color="#dff02a" stop-opacity="0"/></linearGradient></defs>
+    <rect width="360" height="236" fill="url(#turf)"/>
+    <ellipse cx="146" cy="96" rx="104" ry="78" fill="url(#clay)"/>
+    <path d="M138 200 34 26h224L154 200z" fill="url(#view)"/>
+    <path d="M262 88h66m-11-8 11 8-11 8" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    ${text(262, 72, hit ? 'to the pitcher' : 'to the catcher')}
     ${hit
-    ? `<rect x="108" y="48" width="74" height="56" fill="none" stroke="#fff" stroke-width="3"/>
-       <path d="M160 118h-20l-12 11 12 11h20z" fill="#fff"/>
-       <g transform="translate(145 76)">${person('<path d="M-22 6-52-14" stroke-width="7" stroke="#f0d9a0" stroke-linecap="round"/><path d="M-26 0-18 13M24 2-16 14" stroke-width="6" stroke="#8a5a3c"/>')}</g>`
-    : `<circle cx="144" cy="78" r="44" fill="#b5652f"/><rect x="118" y="62" width="7" height="32" fill="#fff"/>
-       <g transform="translate(146 78) rotate(-90)">${person('<path d="M-24 2-32 24" stroke-width="7" stroke="#8a5a3c" stroke-linecap="round"/><circle cx="-33" cy="28" r="7" fill="#e6f531"/>')}</g>`}
-    <rect x="124" y="184" width="40" height="14" rx="4" fill="#1c1d12"/><circle cx="144" cy="188" r="3" fill="#e6f531"/>
-    ${text(176, 197, 'your phone, 10 to 15 ft')}
+    ? `<rect x="106" y="50" width="80" height="60" rx="1" fill="none" stroke="#f4f7f1" stroke-width="2.5" opacity=".9"/>
+       <path d="M162 122h-22l-11 11 11 11h22z" fill="#f4f7f1"/>
+       <g transform="translate(146 80)">${person('<path d="M-20 5-50-15" stroke-width="6" stroke="#d9e0d8" stroke-linecap="round"/><path d="M-24 0-17 12M22 2-15 13" stroke-width="5.500" stroke="#c98f66" stroke-linecap="round"/>')}</g>`
+    : `<rect x="118" y="78" width="7" height="34" rx="1.500" fill="#f4f7f1"/>
+       <g transform="translate(148 95) rotate(-90)">${person('<path d="M-22 2-30 23" stroke-width="6" stroke="#c98f66" stroke-linecap="round"/><circle cx="-31" cy="28" r="7" fill="#dff02a"/>')}</g>`}
+    <rect x="126" y="197" width="40" height="13" rx="4" fill="#04100d" stroke="#dff02a" stroke-width="1.500"/><circle cx="146" cy="201.500" r="2" fill="#dff02a"/>
+    ${text(178, 208, 'your phone, 10 to 15 ft')}
   </svg>`;
   return wrap;
 }

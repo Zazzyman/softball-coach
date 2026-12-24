@@ -8,8 +8,8 @@ rep frame by frame next to your goal, with a drill for each thing to fix.
 
 Everything runs on the phone itself. Videos are never uploaded.
 
-- **Basic swing and pitch.** No goal video yet? The app draws a simple, sound one
-  to start with.
+- **Basic swing and pitch.** No goal video yet? The app has a player of its own to
+  start with, made from the same model the coach measures.
 - **Instant replay.** After each rep the score fills the screen, big enough to read
   from the plate, and the rep plays again in slow motion.
 - **Players and goals.** Each player has their own goals, history and handedness,
@@ -74,6 +74,21 @@ from the start page. iPhones need iOS 16.4 or newer.
    the bat and a ball on a tee (`src/pose/objects.js`, `src/analysis/bat.js`). If a
    ball leaves a tee, that sets the moment of contact.
 
+## Pictures and films
+
+The ballpark, the ball, the example player, the short films and the icons were made
+for this app in Blender, by the scripts in `scripts/art/`. No outside pictures are in
+them. `scripts/art/make.sh` makes them all again and says what it needs.
+
+`src/ui/film.js` plays the films: the opening on the first visit, the ball that rolls
+in behind the first screen, and one more after a personal best or a round number. They
+are silent, a tap skips them, and they stay away when the phone asks for less motion.
+
+Files in `art/` and `vendor/` are kept on the phone and never asked for again, so give
+a changed one a new name.
+
+## In the code
+
 `src/live/watcher.js` spots each swing or pitch in the live camera pictures.
 `src/analysis/practice.js` looks at many reps at once. `src/ui/` has the screens,
 `src/store.js` keeps everything in the browser, and `src/backup.js` writes and
@@ -110,7 +125,7 @@ so that progress goes back all the way.
 ## What it includes
 
 `vendor/` holds other people's work, with their licenses next to it: the MediaPipe
-engine and its models by Google (Apache 2.0) and the Barlow fonts (SIL Open Font
+engine and its models by Google (Apache 2.0) and the Mona Sans font (SIL Open Font
 License 1.1). `npm run setup` renews them.
 
 ## Notes for development

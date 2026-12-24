@@ -32,6 +32,17 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   go: 'M9 5l7 7-7 7',
   film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 10h4M4 14h4M16 10h4M16 14h4',
+  home: 'M4 11l8-7 8 7v8.500a.5.5 0 0 1-.5.5H15v-6H9v6H4.500a.5.5 0 0 1-.5-.5z',
+  list: 'M4 6.500l1.500 1.500L8.500 5M4 16.500l1.500 1.500 3-3M12 7h8M12 17h8',
+  chart: 'M4 19h16M6.500 15.500l4-5 3.500 3 5-7.500',
+  more: 'M4.500 7h9M17.500 7h2M4.500 17h2M10.500 17h9M15.500 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8.500 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  target: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM12 12h.01',
+  clock: 'M12 21a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM12 10v3.500l2.300 1.500M9.500 3h5',
+  whistle: 'M3.500 9h11l5-2v5h-3.200a5.500 5.500 0 1 1-10.300 1.500H3.500zM11.500 16a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z',
+  box: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+  signal: 'M12 4v10M8 10.500l4 4 4-4M5 19h14',
+  phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
+  gift: 'M4 9h16v4H4zM5.500 13v7h13v-7M12 9v11M12 9C9.500 9 7.500 8 7.500 6.300 7.500 4 10.500 3.500 12 9zM12 9c2.500 0 4.500-1 4.500-2.700C16.500 4 13.500 3.500 12 9z',
 };
 export function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -46,6 +57,42 @@ export function icon(name) {
 
 export const iconButton = (name, label, onclick, extra = {}) =>
   h('button.round', { type: 'button', 'aria-label': label, title: label, onclick, ...extra }, icon(name));
+
+const NS = 'http://www.w3.org/2000/svg';
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Counts a number up to its value, once it is on the page. */
+export function countUp(el, to, ms = 1000) {
+  el.textContent = String(to);
+  if (calm() || to < 2 || document.hidden) return el;
+  let from = 0;
+  const tick = (at) => {
+    from ||= at;
+    const u = Math.min(1, (at - from) / ms);
+    el.textContent = String(Math.round(to * (1 - (1 - u) ** 3)));
+    if (u < 1 && el.isConnected) requestAnimationFrame(tick); else el.textContent = String(to);
+  };
+  requestAnimationFrame(tick);
+  return el;
+}
+/** A score as a ring that fills up. kind: 'mini' for lists; text in place of the percentage. */
+export function dial(value, kind = '', text = null) {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const run of value > 0 ? ['', 'run'] : ['']) {
+    const ring = document.createElementNS(NS, 'circle');
+    for (const [k, v] of Object.entries({ cx: 50, cy: 50, r: 45, pathLength: 1, class: run, ...(run ? { 'stroke-dasharray': `${value / 100} 1` } : {}) })) if (v !== '') ring.setAttribute(k, v);
+    svg.append(ring);
+  }
+  const number = h('span', {}, String(value));
+  if (!kind && text == null) countUp(number, value);
+  return h('div.dial', { class: `dial ${kind}`.trim(), role: 'img', 'aria-label': text ?? `${value} percent match` }, svg, h('b', { 'aria-hidden': 'true' }, text ?? [number, h('small', {}, '%')]));
+}
+/** A player's mark: the first letter of the name, or a figure where there is none yet. */
+export const face = (name) => h('i.face', { 'aria-hidden': 'true' }, name === 'Me' ? icon('person') : [...name.trim()][0]?.toUpperCase() ?? '');
+/** One line of a menu, with a picture tile where it has an icon. */
+export const row = (href, title, text, { tile, alert, onclick } = {}) => h('li', {}, h(onclick ? 'button' : 'a', { href, onclick, ...(onclick ? { type: 'button' } : {}) },
+  tile && h('span.tile', {}, icon(tile)), h('div', {}, h('strong', {}, title), text && h('span', { class: alert ? 'alert' : '' }, text)), icon('go')));
 
 /** Two or three choices in one row; calls back with the chosen value. */
 export function choice(id, label, options, value, onchange) {
@@ -84,8 +131,8 @@ export async function askText(title, label, value, yes) {
   return answer === 'yes' ? input.value.trim() || null : null;
 }
 
-/** The bar at the top of an inner page. */
-export const topBar = (title, back = '#home', ...more) => h('header.bar', {}, h('a.round', { href: back, 'aria-label': 'Back' }, icon('back')), h('h1', {}, title), ...more);
+/** The head of an inner page. Without back it is one of the screens in the bar below. */
+export const topBar = (title, back = '#home', ...more) => h(back ? 'header.bar' : 'header.bar.root', {}, back && h('a.round', { href: back, 'aria-label': 'Back' }, icon('back')), h('h1', {}, title), ...more);
 
 let toastTimer;
 export function toast(text) {

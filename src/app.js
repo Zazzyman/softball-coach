@@ -8,12 +8,15 @@ import { coach } from './ui/coach.js';
 import { progress } from './ui/progress.js';
 import { session } from './ui/session.js';
 import { keep } from './ui/keep.js';
+import { more } from './ui/more.js';
 import { plan } from './ui/plan.js';
 import { speed } from './ui/speed.js';
 import { then } from './ui/then.js';
 import { gift, hi } from './ui/gift.js';
-import { h } from './ui/dom.js';
-import { list } from './store.js';
+import { h, icon } from './ui/dom.js';
+import { opening, skipRoll } from './ui/film.js';
+import { keepArt } from './ui/install.js';
+import { list, prefs, setPrefs } from './store.js';
 
 const root = document.getElementById('app');
 let leave = null, turn = 0;
@@ -30,6 +33,7 @@ const screens = {
   progress,
   session: (id) => session(id),
   backup: keep,
+  more,
   plan,
   speed,
   then,
@@ -37,29 +41,75 @@ const screens = {
   hi,
 };
 
+// The bar at the bottom, and which part of it each screen belongs to.
+const TABS = [['home', 'Home', 'home'], ['plan', 'Practice', 'list'], ['live', 'Live'], ['progress', 'Progress', 'chart'], ['more', 'More', 'more']];
+const PLACE = { home: 'home', plan: 'plan', speed: 'plan', progress: 'progress', session: 'progress', more: 'more', players: 'more', goals: 'more', coach: 'more', backup: 'more', gift: 'more', rep: '', then: '' };
+const bar = h('nav.tabbar', { 'aria-label': 'Main', hidden: true }, TABS.map(([name, label, picture]) => (picture
+  ? h('a', { href: `#${name}`, 'data-tab': name, onclick: again }, icon(picture), h('span', {}, label))
+  : h('a.live-tab', { href: '#live', 'aria-label': 'Start live coaching' }, h('img', { src: 'art/ball.webp', alt: '', width: 76, height: 76 }), h('span', { 'aria-hidden': 'true' }, label)))));
+document.body.append(bar);
+/** A tap on the part that is already open goes back up. */
+function again(e) { if (e.currentTarget.hash === (location.hash || '#home')) { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); } }
+
+history.scrollRestoration = 'manual';
+let now = null, before = null; // where the last two screens were, to come back to the same spot
+
 async function show() {
-  const [name, id] = location.hash.slice(1).split(/-(.*)/);
-  const mine = ++turn;
-  leave?.();
-  leave = null;
+  const hash = location.hash || '#home', [name, id] = hash.slice(1).split(/-(.*)/);
+  const mine = ++turn, known = name in screens ? name : 'home';
+  const y = scrollY;
   let screen;
   try {
+    leave?.();
+    leave = null;
     await list(); // the coach's settings and the first player are ready after this
-    screen = await (screens[name] ?? home)(id);
+    screen = await (screens[known] ?? home)(id);
   } catch (e) {
     console.error(e);
     screen = { el: h('section.page', {}, h('h1', {}, 'Something went wrong'), h('p', {}, 'This screen could not open. Go back to the start and try again.'), h('a.button.main', { href: '#home' }, 'Back to start')) };
   }
   if (mine !== turn) { screen.leave?.(); return; }
   leave = screen.leave ?? null;
+  const back = before?.hash === hash ? before.y : 0;
+  if (now?.hash !== hash) before = now && { ...now, y };
+  now = { hash };
   root.replaceChildren(screen.el);
+  if (!back) arrive(); // not when coming back to a spot further down
+  const place = screen.bare ? undefined : PLACE[known];
+  bar.hidden = place === undefined;
+  for (const a of bar.children) if (a.dataset.tab === place) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  document.body.classList.toggle('has-tabs', !bar.hidden);
   document.body.classList.toggle('dark-room', !!screen.dark);
-  scrollTo(0, 0);
+  scrollTo(0, back);
   screen.shown?.();
 }
 
+/** Things move in once; what is drawn later on the same screen just appears. */
+let settled;
+function arrive() {
+  root.classList.remove('arrive');
+  root.getBoundingClientRect();
+  root.classList.add('arrive');
+  clearTimeout(settled);
+  settled = setTimeout(() => root.classList.remove('arrive'), 1000);
+}
+
+/** The film comes first the first time the app opens, with the start page made ready behind it. */
+async function begin() {
+  const first = !prefs().opened && /^#?(home|hi-.*)?$/.test(location.hash);
+  if (first) {
+    setPrefs({ opened: true });
+    skipRoll();
+    root.classList.add('behind');
+    const ready = new Promise((resolve) => { opening(resolve); });
+    await show();
+    await ready;
+    root.classList.remove('behind');
+    arrive();
+  } else await show();
+}
 addEventListener('hashchange', show);
-show();
+begin();
 
 // Lets the app open at a field with no signal. Skipped inside another page.
 if ('serviceWorker' in navigator && window.top === window && !globalThis.claude) {
@@ -69,4 +119,5 @@ if ('serviceWorker' in navigator && window.top === window && !globalThis.claude)
     for (const { name } of performance.getEntriesByType('resource')) if (name.startsWith(location.origin)) fetch(name).catch(() => {});
   }, { once: true });
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  setTimeout(keepArt, 6000);
 }

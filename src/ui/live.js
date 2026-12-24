@@ -11,6 +11,7 @@ import { ClipView, bounds, drawBody, shaped } from './figure.js';
 import { OLD, packClip } from './add.js';
 import { hush, speak, wake } from '../voice.js';
 import { setupPicture } from './art.js';
+import { fetchFilm } from './film.js';
 
 const FRAMING = {
   none: ['Step into the picture', null],
@@ -188,6 +189,7 @@ export async function live() {
       : !only ? spoken(summarize(results), names)
         : `That's ${plural(count, w.rep, w.reps)}. ${one.seen ? `${about}: right in ${one.good} of ${one.seen}.` : `I could not see your ${about.toLowerCase()} well enough to judge it.`}`}`.trim());
     stopCamera();
+    fetchFilm('hit'); // in case there is something to celebrate
     cue.textContent = 'Saving…';
     await Promise.allSettled(practice.saving);
     if (gone) return;

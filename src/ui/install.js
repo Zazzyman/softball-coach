@@ -1,6 +1,7 @@
 // Putting the app on the Home Screen, and getting it ready for a field with no signal.
 import { h, icon, toast } from './dom.js';
 import { file, loadPose } from '../pose/landmarker.js';
+import { filmType } from './film.js';
 
 let offer = null; // Chrome's own install box, where there is one
 globalThis.addEventListener?.('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; });
@@ -38,10 +39,20 @@ export const canKeep = () => !hosted() && !!navigator.serviceWorker?.controller 
 /** True when everything the coach needs is on the phone. */
 export const kept = async () => canKeep() && (await Promise.all(PARTS.map((n) => caches.match(file(n))))).every(Boolean);
 
+// Everything in art/. The small ones are wanted on any screen, the others now and then.
+const SMALL = ['hit.webp', 'pitch.webp', 'kit.webp', 'ball.webp', 'spin.webp'], LARGE = ['hit-wide.webp', 'pitch-wide.webp', 'park.webp', 'swing.bin', 'pitch.bin', ...['opening', 'rest', 'hit'].map((n) => `${n}.${filmType()}`)];
+/** Quietly puts the pictures on the phone, and the films too once the coach is there. */
+export async function keepArt() {
+  if (!canKeep()) return;
+  for (const name of [...SMALL, ...((await kept()) ? LARGE : [])]) {
+    if (!(await caches.match(`art/${name}`))) await fetch(`art/${name}`).then((r) => r.arrayBuffer()).catch(() => {});
+  }
+}
+
 /** A menu row that says whether the app works with no signal, and sees to it. */
 export async function offlineRow() {
   if (!canKeep()) return null;
-  const done = () => h('li', {}, h('div.menu-row', {}, h('div', {}, h('strong', {}, 'Practice without signal'), h('span', {}, 'Ready. Everything is on this phone'))));
+  const done = () => h('li', {}, h('div.menu-row', {}, h('span.tile', {}, icon('signal')), h('div', {}, h('strong', {}, 'Practice without signal'), h('span', {}, 'Ready. Everything is on this phone'))));
   if (await kept()) return done();
   const text = h('span', {}, 'Download the coach now, 31 MB. Best on Wi-Fi');
   const button = h('button', { type: 'button', onclick: async () => {
@@ -54,6 +65,7 @@ export async function offlineRow() {
         await res.arrayBuffer();
         text.textContent = `Downloading… ${Math.round(65 + ((i + 1) / PARTS.length) * 35)}%`;
       }
+      keepArt();
       row.replaceWith(done());
     } catch (e) {
       console.error(e);
@@ -61,7 +73,7 @@ export async function offlineRow() {
       text.textContent = 'That did not finish. Tap to try again';
       toast('Check your connection and try again.');
     }
-  } }, h('div', {}, h('strong', {}, 'Practice without signal'), text), icon('go'));
+  } }, h('span.tile', {}, icon('signal')), h('div', {}, h('strong', {}, 'Practice without signal'), text), icon('go'));
   const row = h('li', {}, button);
   return row;
 }

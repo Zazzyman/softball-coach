@@ -55,7 +55,8 @@ export function line(into, points, label, { unit = '%', top: most = 100 } = {}) 
   for (const v of [0, most / 2, most]) {
     svg.append(s('line', { x1: left, x2: width, y1: y(v), y2: y(v), class: v ? 'grid' : 'axis' }), s('text', { x: left - 8, y: y(v) + 5, 'text-anchor': 'end' }, `${v}${unit}`));
   }
-  svg.append(s('polyline', { points: points.map((p, i) => `${x(i)},${y(p.value)}`).join(' '), class: 'line' }));
+  const at = points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ');
+  svg.append(s('polygon', { points: `${x(0)},${base} ${at} ${x(points.length - 1)},${base}`, class: 'area' }), s('polyline', { points: at, class: 'line', pathLength: 1 }));
   dates(svg, points, x, H - 8);
   const dots = points.map((p, i) => s('circle', { cx: x(i), cy: y(p.value), r: 5.5, class: 'dot' }));
   svg.append(...dots, s('text', { x: x(points.length - 1), y: y(points.at(-1).value) - 14, 'text-anchor': 'end', dx: 12, class: 'value' }, `${Math.round(points.at(-1).value)}${unit}`));

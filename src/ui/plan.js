@@ -1,4 +1,4 @@
-import { h, topBar } from './dom.js';
+import { dial, h, row, topBar } from './dom.js';
 import { clips, goalFor, goalOf, judge, list, player, prefs, setPrefs, update } from '../store.js';
 import { MOVES, moveOf } from '../analysis/moves.js';
 import { habits, lower, tell } from '../analysis/compare.js';
@@ -19,7 +19,8 @@ export async function practiceOn(who, move, only, count) {
 /** One practice from warm-up to finish, built from what keeps coming up. */
 export async function plan() {
   const { sport } = prefs(), who = await player(), goal = await goalFor(sport, who);
-  const page = (...parts) => ({ el: h('section.page.plan', {}, topBar('Today’s practice'), ...parts) });
+  const page = (...parts) => ({ el: h('section.page.plan', {}, topBar('Today’s practice', null), ...parts,
+    h('ul.menu', {}, row('#speed', 'Speed and time', 'Time a pitch, or a run to first, from a video', { tile: 'clock' }))) });
   if (!goal) return page(h('p', {}, 'The plan is built from how you compare with a goal. Pick one first.'), h('a.button.main', { href: '#home' }, 'Back to start'));
   const move = moveOf(goal), w = MOVES[move], [goals, reps, rows] = await Promise.all([clips('goal', sport, who), clips('rep', sport, who), list()]);
   const mine = reps.filter((r) => goalOf(r, goals, goal)?.id === goal.id).slice(0, 12);
@@ -47,8 +48,13 @@ export async function plan() {
     }
     steps.push(step('all', `Finish with 5 ${w.reps}`, 'The coach watches everything again.', { go: coach('Start', null, 5), did: now.some((s) => !s.only && s.target === 5) }));
   }
-  const all = h('p.note', { role: 'status', hidden: true }, 'That’s the whole practice done. Nice work.');
-  const ol = h('ol.plan-steps', {}, steps), finished = () => { all.hidden = [...ol.querySelectorAll('input')].some((b) => !b.checked); };
+  const all = h('p.proud', { role: 'status', hidden: true }, 'That’s the whole practice done. Nice work.');
+  const ol = h('ol.plan-steps', {}, steps), ring = h('div');
+  const finished = () => {
+    const boxes = [...ol.querySelectorAll('input')], done = boxes.filter((b) => b.checked).length;
+    all.hidden = done < boxes.length;
+    ring.replaceChildren(dial((done / boxes.length) * 100, '', `${done}/${boxes.length}`));
+  };
   finished();
-  return page(h('p', {}, work.length ? `Built from your last ${mine.length === 1 ? w.rep : `${mine.length} ${w.reps}`}. Tick things off as you go. It starts fresh tomorrow.` : 'Tick things off as you go. It starts fresh tomorrow.'), ol, all);
+  return page(h('div.plan-top', {}, h('p', {}, work.length ? `Built from your last ${mine.length === 1 ? w.rep : `${mine.length} ${w.reps}`}. Tick things off as you go. It starts fresh tomorrow.` : 'Tick things off as you go. It starts fresh tomorrow.'), ring), all, ol);
 }

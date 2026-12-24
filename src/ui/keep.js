@@ -42,7 +42,7 @@ export async function keep() {
   } });
   const done = (text, href, go) => h('div.note', {}, h('p', {}, text), h('a.button.main', { href }, go));
 
-  return { el: h('section.page.keep', {}, topBar('Backup and files'),
+  return { el: h('section.page.keep', {}, topBar('Backup and files', '#more'),
     h('section.panel.first', {}, h('h2', {}, 'Save a backup'),
       h('p', {}, 'Everything is kept in this browser on this phone only. A browser can clear it, Safari for one when you haven’t opened the app for a while. A backup file brings it all back, here or on a new phone.'),
       choice('what', 'What to save', [['all', 'Everything'], ['few', 'Goals and starred']], 'all', (v) => { only = v === 'few'; }),
