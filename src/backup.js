@@ -4,7 +4,7 @@
 import { makeZip, openZip } from './zip.js';
 import { MOVES } from './analysis/moves.js';
 import { STRICT, checkById } from './analysis/checks.js';
-import { addPlayer, chooseGoal, clips, coachSettings, list, loadRaw, newId, player, players, put, remove, saveCoach, setPrefs, update } from './store.js';
+import { addPlayer, called, chooseGoal, coachSettings, list, loadRaw, newId, player, players, put, remove, saveCoach, setPrefs, update } from './store.js';
 
 const MARK = 'softball-coach';
 const FORMAT = 1;
@@ -90,8 +90,9 @@ export async function open(blob, onProgress = () => {}) {
       if (r && !there.has(r.id) && known.has(r.player)) await put(r);
     }
     if (coach && !coachSettings()) await saveCoach(coach);
-    // A new phone starts with an empty player, which has now had its day.
-    if (me.auto && people.length && !people.some((p) => p.id === me.id) && !(await clips('goal', null, me)).length && !(await clips('rep', null, me)).length) {
+    // A new phone starts with an empty player, which has now had its day. So has one given a name that came back with the backup.
+    const twin = me.auto || !called(me) || people.some((p) => p.name.trim().toLowerCase() === me.name.trim().toLowerCase());
+    if (twin && people.length && !people.some((p) => p.id === me.id) && !(await list()).some((r) => r.player === me.id)) {
       await remove(me.id);
       setPrefs({ player: people.some((p) => p.id === head.now) ? head.now : people[0].id });
     }

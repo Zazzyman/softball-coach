@@ -15,7 +15,7 @@ import { medals } from './ui/medals.js';
 import { speed } from './ui/speed.js';
 import { then } from './ui/then.js';
 import { gift, hi } from './ui/gift.js';
-import { h, icon } from './ui/dom.js';
+import { h, icon, toast } from './ui/dom.js';
 import { opening, skipRoll } from './ui/film.js';
 import { keepArt } from './ui/install.js';
 import { list, prefs, setPrefs } from './store.js';
@@ -114,6 +114,7 @@ async function begin() {
   } else await show();
 }
 addEventListener('hashchange', show);
+addEventListener('softball-full', () => toast('Your phone is almost full, so the oldest videos were removed. Their numbers stay.'));
 begin();
 
 // Lets the app open at a field with no signal. Skipped inside another page.

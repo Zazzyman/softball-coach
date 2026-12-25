@@ -9,8 +9,8 @@ import { MOVES, moveOf } from '../analysis/moves.js';
 import { tell } from '../analysis/compare.js';
 import { toJpeg } from '../pose/extract.js';
 
-const INK = '#0a1f19', PINE = '#0a2a22', BALL = '#dff02a', CHALK = '#f4f7f1', MIST = '#a9bdb4';
-const HEAD = '"Mona Sans", system-ui, sans-serif', TEXT = HEAD;
+export const INK = '#0a1f19', PINE = '#0a2a22', BALL = '#dff02a', CHALK = '#f4f7f1', MIST = '#a9bdb4';
+export const HEAD = '"Mona Sans", system-ui, sans-serif', TEXT = HEAD;
 const TYPES = [['video/mp4;codecs=avc1.42E01F', 'mp4'], ['video/mp4', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm', 'webm']];
 
 export function shareRep({ clip, goal, result, who, mine, theirs }) {
@@ -31,10 +31,10 @@ export function shareRep({ clip, goal, result, who, mine, theirs }) {
   });
 }
 
-const fonts = () => Promise.all([document.fonts?.load(`700 40px ${HEAD}`), document.fonts?.load(`450 20px ${TEXT}`)]).catch(() => {});
+export const fonts = () => Promise.all([document.fonts?.load(`700 40px ${HEAD}`), document.fonts?.load(`450 20px ${TEXT}`)]).catch(() => {});
 
 /** Writes text in lines no wider than width; returns where the next line goes. */
-function write(ctx, text, x, y, width, font, height, colour, most = 99) {
+export function write(ctx, text, x, y, width, font, height, colour, most = 99) {
   ctx.font = font; ctx.fillStyle = colour; ctx.textBaseline = 'top';
   const lines = [''];
   for (const word of text.split(/\s+/)) {
@@ -46,12 +46,12 @@ function write(ctx, text, x, y, width, font, height, colour, most = 99) {
   return y + lines.length * height;
 }
 
-function pill(ctx, x, y, w, h, colour, r = h / 2) {
+export function pill(ctx, x, y, w, h, colour, r = h / 2) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   ctx.fillStyle = colour; ctx.fill();
 }
 /** The match with the goal, as the same ring the app shows. */
-function ring(ctx, score, x, y, r) {
+export function ring(ctx, score, x, y, r) {
   ctx.lineWidth = r * 0.19; ctx.lineCap = 'round';
   for (const [to, colour] of [[1, 'rgba(255,255,255,.14)'], [score / 100, BALL]]) { ctx.strokeStyle = colour; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * to); ctx.stroke(); }
   ctx.font = `700 ${r * 0.62}px ${HEAD}`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

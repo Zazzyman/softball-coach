@@ -7,9 +7,10 @@ export async function players() {
   async function draw() {
     const [all, now] = await Promise.all([everyone(), player()]);
     const add = async () => {
-      const name = await askText('Add a player', 'Name', '', 'Add');
+      const hands = { bats: 'R', throws: 'R' }, sides = [['R', 'Right'], ['L', 'Left']];
+      const name = await askText('Add a player', 'Name', '', 'Add', choice('new-bats', 'Bats', sides, 'R', (v) => { hands.bats = v; }), choice('new-throws', 'Throws', sides, 'R', (v) => { hands.throws = v; }));
       if (!name) return;
-      const next = await addPlayer({ name });
+      const next = await addPlayer({ name, ...hands });
       setPrefs({ player: next.id });
       draw();
     };

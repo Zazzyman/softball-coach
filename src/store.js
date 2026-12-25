@@ -18,29 +18,53 @@ const KEEP_ALL = 180;
 let opening = null;
 const memory = { meta: new Map(), frames: new Map() };
 
-function open() {
-  opening ??= new Promise((resolve) => {
-    let req;
-    try { req = indexedDB.open('softball-coach', 1); } catch { return resolve(null); }
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('meta', { keyPath: 'id' });
-      req.result.createObjectStore('frames', { keyPath: 'id' });
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = req.onblocked = () => resolve(null);
-  });
-  return opening;
+const connect = () => new Promise((resolve) => {
+  let req;
+  try { req = indexedDB.open('softball-coach', 1); } catch { return resolve(null); }
+  req.onupgradeneeded = () => {
+    req.result.createObjectStore('meta', { keyPath: 'id' });
+    req.result.createObjectStore('frames', { keyPath: 'id' });
+  };
+  req.onsuccess = () => {
+    // A connection the browser ends is made again the next time it is needed.
+    req.result.onclose = () => { opening = null; };
+    resolve(req.result);
+  };
+  req.onerror = req.onblocked = () => resolve(null);
+});
+let stored = false; // whether storage has worked since the app opened
+async function open() {
+  opening ??= (async () => {
+    // Right after a phone wakes up the first try can fail.
+    for (const wait of [0, 150, 600]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const db = await connect();
+      if (db) { stored = true; return db; }
+    }
+    return null;
+  })();
+  const db = await opening;
+  if (!db && stored) { opening = null; throw new Error('storage lost'); } // never act as if everything were gone
+  return db;
 }
 
-async function run(stores, mode, work) {
+async function run(stores, mode, work, again = true) {
   const db = await open();
   if (!db) return undefined;
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(stores, mode);
-    const req = work(...stores.map((s) => tx.objectStore(s)));
-    tx.oncomplete = () => resolve(req?.result);
-    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('storage'));
-  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(stores, mode);
+      const req = work(...stores.map((s) => tx.objectStore(s)));
+      tx.oncomplete = () => resolve(req?.result);
+      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('storage'));
+    });
+  } catch (e) {
+    // Phones can drop the connection while the app is out of sight; every try
+    // after that fails until it is made anew. The same work twice does no harm.
+    if (!again || ['QuotaExceededError', 'DataCloneError', 'DataError', 'ConstraintError'].includes(e.name)) throw e;
+    if (await opening === db) { opening = null; try { db.close(); } catch { /* it is gone already */ } }
+    return run(stores, mode, work, false);
+  }
 }
 
 export const persistent = async () => !!(await open());
@@ -52,6 +76,13 @@ export async function put(meta, row) {
   if (!(await open())) { memory.meta.set(meta.id, meta); if (row) memory.frames.set(row.id, row); return; }
   await run(row ? ['meta', 'frames'] : ['meta'], 'readwrite', (m, f) => { m.put(meta); if (row) f.put(row); });
 }
+
+/** Changes a row in one go, so that two changes at the same time cannot undo each other. */
+async function change(id, make) {
+  if (!(await open())) { const row = memory.meta.get(id); if (row) memory.meta.set(id, make(row)); return; }
+  await run(['meta'], 'readwrite', (m) => { const row = m.get(id); row.onsuccess = () => { if (row.result) m.put(make(row.result)); }; });
+}
+export const update = (id, more) => change(id, (row) => ({ ...row, ...more }));
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
 
@@ -114,10 +145,7 @@ export async function goalFor(sport, who) {
   const p = who ?? await player(), goals = await clips('goal', sport, p);
   return goals.find((g) => g.id === p.goals?.[sport]) ?? goals[0] ?? null;
 }
-export async function chooseGoal(goal) {
-  const p = await getRow(goal.player);
-  if (p) await put({ ...p, goals: { ...p.goals, [goal.sport]: goal.id } });
-}
+export const chooseGoal = (goal) => change(goal.player, (p) => ({ ...p, goals: { ...p.goals, [goal.sport]: goal.id } }));
 /** The goals a rep can be compared with: a bunt only with bunts, and so on. */
 export const goalsLike = (rep, goals) => goals.filter((g) => moveOf(g) === moveOf(rep));
 /** The goal a rep was made for, or else the one in use, if it is the same move. */
@@ -147,10 +175,11 @@ export async function save(clip) {
   const row = { id: meta.id, frames: await Promise.all(frames.map(async (f) => ({ ...f, jpeg: await f.jpeg.arrayBuffer() }))) };
   try { await put(meta, row); } catch (e) {
     // Out of room: drop the oldest videos and try once more.
-    const old = (await videos()).filter((c) => c.id !== meta.id);
+    const all = await videos(), first = firsts(all), old = all.filter((c) => c.id !== meta.id && !first.has(c.id));
     if (!old.length) throw e;
     for (const c of old.slice(-10)) await lighten(c);
     await put(meta, row);
+    globalThis.dispatchEvent?.(new Event('softball-full'));
   }
   if (meta.kind === 'goal') await chooseGoal(meta);
   await trim();
@@ -159,27 +188,32 @@ export async function save(clip) {
 }
 
 const videos = async () => (await list()).filter((c) => c.kind === 'rep' && !c.starred && !c.drawn && !c.light);
+/** The first video of each kind always stays, to look back at how it all began. */
+function firsts(all) {
+  const by = new Map();
+  for (const c of all) by.set(`${c.player} ${moveOf(c)}`, c.id); // newest first, so the last one set is the oldest
+  return new Set(by.values());
+}
 async function trim() {
-  const each = new Map(), all = await videos();
-  // The first video of each kind stays, to look back at how it all began.
-  const firsts = new Set(), seen = new Set();
-  for (const c of [...all].reverse()) { const k = `${c.player} ${moveOf(c)}`; if (!seen.has(k)) { seen.add(k); firsts.add(c.id); } }
-  for (const [i, c] of all.filter((c) => !firsts.has(c.id)).entries()) {
+  const each = new Map(), all = await videos(), first = firsts(all);
+  for (const [i, c] of all.filter((c) => !first.has(c.id)).entries()) {
     const n = (each.get(c.player) ?? 0) + 1;
     each.set(c.player, n);
     if (n > KEEP_EACH || i >= KEEP_ALL) await lighten(c);
   }
 }
 /** Drops a rep's video but keeps its numbers, which progress is drawn from. */
-async function lighten({ thumb, bat, ...meta }) {
-  await put({ ...meta, light: true });
-  memory.frames.delete(meta.id);
-  if (await open()) await run(['frames'], 'readwrite', (f) => { f.delete(meta.id); });
-}
-
-export async function update(id, change) {
-  const meta = await getRow(id);
-  if (meta) await put({ ...meta, ...change });
+async function lighten({ id }) {
+  const light = ({ thumb, bat, ...meta }) => ({ ...meta, light: true });
+  if (!(await open())) { await change(id, light); memory.frames.delete(id); return; }
+  await run(['meta', 'frames'], 'readwrite', (m, f) => {
+    const row = m.get(id);
+    row.onsuccess = () => {
+      if (!row.result || row.result.starred || row.result.drawn) return; // kept after all, a moment ago
+      m.put(light(row.result));
+      f.delete(id);
+    };
+  });
 }
 
 export async function remove(id) {
@@ -202,7 +236,7 @@ export const batChecks = () => coached(BAT, settings);
 
 // --- small settings of this device -----------------------------------------
 
-const DEFAULTS = { sport: 'hitting', voice: true, camera: 'environment', ghost: true, path: true, tracking: 'auto', count: 0, replay: true, pace: 0.25 };
+const DEFAULTS = { sport: 'hitting', voice: true, camera: 'environment', ghost: true, path: true, tracking: 'auto', voiceId: null, talk: 'normal', count: 0, replay: true, pace: 0.25 };
 export function prefs() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('softball-prefs') ?? '{}') }; } catch { return { ...DEFAULTS, ...prefs.memory }; }
 }

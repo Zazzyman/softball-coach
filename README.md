@@ -17,7 +17,7 @@ Everything runs on the phone itself. Videos are never uploaded.
 - **Practices.** Pick a number of reps and, if you like, one thing to work on. At
   the end the coach says what got better and what is next.
 - **Progress.** How close you get to the goal and how often each problem shows, by
-  day or by week.
+  day or by week. Send it to someone as one picture.
 - **Then and now.** Any rep next to an older one, with what was fixed since. The
   very first video of each move is always kept.
 - **Today's practice.** A warm-up, drills for what keeps going wrong, and reps with
@@ -31,7 +31,8 @@ Everything runs on the phone itself. Videos are never uploaded.
 - **Speed and time.** The speed of a pitch, or a run to first, from an ordinary
   video in which you mark two moments.
 - **Coach's settings.** Reword the tips, change how strict each check is, or turn
-  off what you don't teach. Send the settings to other phones as a file.
+  off what you don't teach. Send the settings to other phones as a file. Pick the
+  voice you like to listen to, and how fast it talks.
 - **Sending.** A slow-motion video or a picture with the tips on it, or a file that
   opens in someone else's app.
 - **A link for someone.** It opens the app with a welcome in their name. The words

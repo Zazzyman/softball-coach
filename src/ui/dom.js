@@ -131,7 +131,7 @@ export const menu = (id, options, value, onchange, extra = {}) => h('select', { 
 function box(content, buttons, form = () => {}) {
   return new Promise((resolve) => {
     const el = h('dialog.ask', { onclose: () => { el.remove(); resolve(el.returnValue); } },
-      h('form', { method: 'dialog' }, content, h('div.row', {}, buttons.map(([value, text, kind = 'plain']) => h(`button.${kind}`, { value, formNoValidate: value === '' }, text)))));
+      h('form', { method: 'dialog' }, content, h('div.row', {}, buttons.map(([value, text, kind = 'plain']) => h(`button.${kind}`, value ? { value } : { type: 'button', onclick: () => el.close('') }, text))))); // the Return key presses the first one that is not Cancel
     document.body.append(el);
     form(el);
     el.showModal();
@@ -148,10 +148,10 @@ export const askWhich = (title, text, answers) => box([h('h2', {}, title), h('p'
 /** A short list to pick from, [[value, text]]; resolves the value, or ''. */
 export const pick = (title, rows, no = 'Close') => box([h('h2', {}, title), h('ul.menu', {}, rows.map(([value, text]) => h('li', {}, h('button', { value }, h('div', {}, h('strong', {}, text)), icon('go')))))], [['', no]]);
 
-/** Asks for a few words; resolves them, or null when cancelled or left empty. */
-export async function askText(title, label, value, yes) {
+/** Asks for a few words; resolves them, or null when cancelled or left empty. more: other things to ask in the same box. */
+export async function askText(title, label, value, yes, ...more) {
   const input = h('input', { type: 'text', id: 'ask-text', maxLength: 40, required: true, autocomplete: 'off', value });
-  const answer = await box([h('h2', {}, title), h('label.field', { for: 'ask-text' }, h('span', {}, label), input)], [['', 'Cancel'], ['yes', yes, 'main']]);
+  const answer = await box([h('h2', {}, title), h('label.field', { for: 'ask-text' }, h('span', {}, label), input), ...more], [['', 'Cancel'], ['yes', yes, 'main']]);
   return answer === 'yes' ? input.value.trim() || null : null;
 }
 

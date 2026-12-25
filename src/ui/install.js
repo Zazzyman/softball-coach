@@ -41,9 +41,12 @@ export const kept = async () => canKeep() && (await Promise.all(PARTS.map((n) =>
 
 // Everything in art/. The small ones are wanted on any screen, the others now and then.
 const SMALL = ['hit.webp', 'pitch.webp', 'kit.webp', 'ball.webp', 'spin.webp', 'medal-gold.webp', 'medal-silver.webp', 'medal-bronze.webp'], LARGE = ['hit-wide.webp', 'pitch-wide.webp', 'park.webp', 'swing.bin', 'pitch.bin', ...['opening', 'rest', 'hit'].map((n) => `${n}.${filmType()}`)];
+// Parts of the app that only load when they are first needed. A test keeps this list complete.
+export const LATER = ['pose/objects.js', 'analysis/bat.js'].map((f) => new URL(`../${f}`, import.meta.url).href);
 /** Quietly puts the pictures on the phone, and the films too once the coach is there. */
 export async function keepArt() {
   if (!canKeep()) return;
+  for (const part of LATER) await fetch(part).catch(() => {});
   for (const name of [...SMALL, ...((await kept()) ? LARGE : [])]) {
     if (!(await caches.match(`art/${name}`))) await fetch(`art/${name}`).then((r) => r.arrayBuffer()).catch(() => {});
   }
@@ -65,6 +68,7 @@ export async function offlineRow() {
         await res.arrayBuffer();
         text.textContent = `Downloading… ${Math.round(65 + ((i + 1) / PARTS.length) * 35)}%`;
       }
+      for (const part of LATER) if (!(await fetch(part)).ok) throw new Error(part);
       keepArt();
       row.replaceWith(done());
     } catch (e) {

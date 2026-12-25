@@ -20,7 +20,7 @@ export async function review(id) {
   const [all, active] = await Promise.all([clips('goal', clip.sport, who), goalFor(clip.sport, who)]);
   const options = goalsLike(clip, all), chosen = goalOf(clip, all, active);
   const goal = chosen && await load(chosen.id), older = await earlier(clip, who);
-  const back = clip.session ? `#session-${clip.session}` : '#home', stop = new AbortController();
+  const back = clip.session ? `#session-${clip.session}` : '#home';
   let ghost = prefs().ghost && !!goal, path = prefs().path, drawn = clip.drawn ?? [];
 
   const shape = 0.8;
@@ -117,8 +117,11 @@ export async function review(id) {
       alone.length > 0 && [h('h3', {}, goal ? 'Not clear in your goal video' : 'What it saw'), h('dl.numbers', {}, alone.map((c) => { const [big, small] = c.say(m[c.id].value); return h('div', {}, h('dt', {}, c.label), h('dd', {}, h('b', {}, big), ` ${small}`)); }))]);
   }
 
-  /** Reads the bat in whichever of the two clips it has not been read yet. */
+  /** Reads the bat in whichever of the two clips it has not been read yet. A newer call takes over from one still going. */
+  let reading = null;
   async function lookForBat() {
+    reading?.abort();
+    const { signal } = reading = new AbortController();
     if (!w.bat || BAT.every((c) => !batChecks().some((b) => b.id === c.id))) return;
     const todo = [clip, goal].filter((c) => c && c.bat?.v !== 1);
     if (todo.length) {
@@ -126,14 +129,15 @@ export async function review(id) {
       try {
         const { readBat } = await import('../pose/objects.js');
         for (const c of todo) {
-          const { analysis, bat } = await readBat(c, { signal: stop.signal, onProgress: (u) => { if (c === clip) showBat([`Looking… ${Math.round(u * 100)}%`, 'Your coach is looking for the bat and ball.']); } });
+          const { analysis, bat } = await readBat(c, { signal, onProgress: (u) => { if (c === clip && !signal.aborted) showBat([`Looking… ${Math.round(u * 100)}%`, 'Your coach is looking for the bat and ball.']); } });
+          if (signal.aborted) return; // contact was moved meanwhile, or the page was left
           const moved = Math.abs(analysis.times[key] - c.analysis.times[key]) > 0.001;
           Object.assign(c, { analysis, bat });
           await update(c.id, { analysis, bat });
           if (moved) refresh();
         }
       } catch (e) {
-        if (stop.signal.aborted) return;
+        if (signal.aborted) return;
         console.error(e);
         return showBat(['Not read', 'That did not work this time. Open this again to retry.']);
       }
@@ -166,13 +170,20 @@ export async function review(id) {
     refresh(); paint(); lookForBat();
     toast(`${named[0].toUpperCase()}${named.slice(1)} moved to this frame.`);
   };
+  let making = false;
   const makeGoal = async () => {
+    if (making) return; // a second tap, while the first is being saved or the next page is on its way
+    making = true;
+    try { making = await copyGoal(); } catch (e) { console.error(e); making = false; toast('That could not be saved. This device may be out of space.'); }
+  };
+  const copyGoal = async () => {
     const name0 = chosen ? goalName(chosen) : KINDS[clip.sport].find(([, m]) => m === move)[0];
     const answer = chosen ? await askWhich(`Use this ${w.rep} as your goal?`, `Replace your “${name0}” goal, or keep both?`, [['', 'Cancel'], ['both', 'Keep both'], ['replace', 'Replace', 'main']]) : 'both';
-    if (!answer) return;
+    if (!answer) return false;
     const { starred: _, goal: __, session: ___, note: ____, drawn: _____, name, ...copy } = clip;
     await save({ ...copy, id: answer === 'replace' ? chosen.id : newId(), kind: 'goal', name: answer === 'replace' ? name0 : freeName(name0, all), created: Date.now() });
     location.hash = '#home';
+    return true;
   };
   const drop = async () => {
     if (!(await ask(`Delete this ${w.rep}?`, 'It cannot be brought back.', 'Delete'))) return;
@@ -206,7 +217,7 @@ export async function review(id) {
   theirs?.ready().catch(() => {});
   return {
     el, shown: () => lookForBat(),
-    leave: () => { stop.abort(); play.leave(); mine.dispose(); theirs?.dispose(); },
+    leave: () => { reading?.abort(); play.leave(); mine.dispose(); theirs?.dispose(); },
   };
 }
 

@@ -1,9 +1,9 @@
-import { ask, choice, fold, h, iconButton, menu, select, toast, topBar } from './dom.js';
-import { coachSettings, saveCoach } from '../store.js';
+import { ask, choice, fold, h, icon, iconButton, menu, select, toast, topBar } from './dom.js';
+import { coachSettings, prefs, saveCoach, setPrefs } from '../store.js';
 import { BAT, BUNTING, HITTING, PITCHING } from '../analysis/checks.js';
 import { packCoach } from '../backup.js';
 import { handOver } from './send.js';
-import { wake } from '../voice.js';
+import { onVoices, voiceNow, voices, wake } from '../voice.js';
 
 const GROUPS = [['Hitting and slapping', HITTING], ['Bunting', BUNTING], ['Pitching', PITCHING], ['Bat and ball', BAT]];
 const LEVELS = [['loose', 'Relaxed'], ['normal', 'Normal'], ['strict', 'Strict']];
@@ -66,6 +66,15 @@ export async function coach() {
     return li;
   }
 
+  /** How the coach sounds on this phone. Each choice is heard at once. */
+  const which = h('div', {}), hear = () => wake('Stay back, and let the ball come to you.');
+  function listVoices() {
+    const all = voices();
+    which.replaceChildren(...(all.length > 1 ? [select('voice', 'Whose voice', all, voiceNow(), (id) => { setPrefs({ voiceId: id }); hear(); })] : []));
+  }
+  const leave = onVoices(listVoices);
+  listVoices();
+
   const list = () => rows.replaceChildren(...GROUPS[group][1].map(row));
   const draw = () => {
     el.replaceChildren(topBar('Coach’s settings', '#more'),
@@ -74,6 +83,9 @@ export async function coach() {
       h('p.small', {}, 'Relaxed is best for beginners.'),
       fold('What to teach', null, h('p', {}, 'Turn off what you don’t teach, or use your own words.'),
         select('group', 'Show', GROUPS.map(([name], i) => [i, name]), group, (i) => { group = i; list(); }), rows),
+      fold('The coach’s voice', null, which,
+        choice('talk', 'How fast', [['slow', 'Slower'], ['normal', 'Normal'], ['fast', 'Faster']], prefs().talk, (v) => { setPrefs({ talk: v }); hear(); }),
+        h('button.plain', { type: 'button', onclick: hear }, icon('sound'), 'Hear it')),
       fold('Send or reset', null, h('p', {}, 'Send your settings to other phones, or go back to the app’s own.'),
         h('div.row', {},
           h('button.plain', { type: 'button', onclick: () => {
@@ -89,5 +101,5 @@ export async function coach() {
     list();
   };
   draw();
-  return { el };
+  return { el, leave };
 }

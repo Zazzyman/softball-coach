@@ -62,7 +62,8 @@ export async function home(_, from = null) {
       h('a.today.card-link', { href: '#plan' }, kitPicture(), h('div', {}, h('strong', {}, 'Today’s practice'), h('span', {}, focus ? `Work on: ${lower(tell(focus).label)}` : `Warm up, then ten ${move.reps}`)), h('span.go-on', {}, icon('go'))),
       h('a.goal-card.card.card-link', { href: '#goals' }, picture, h('div', {}, h('span', {}, 'Your goal'), h('strong', {}, goalName(goal)), goal.analysis.basic && h('span', {}, 'Tap to use a real video')), icon('go'))));
   }
-  if (reps.length) sheet.append(h('section.band', {}, h('h2', {}, `Your last ${base.reps}`), repList(reps.filter((r) => !r.light), goals, goal, 3)));
+  const watchable = reps.filter((r) => !r.light);
+  if (watchable.length) sheet.append(h('section.band', {}, h('h2', {}, `Your last ${base.reps}`), repList(watchable, goals, goal, 3)));
   else {
     sheet.append(h('section.band.how', {}, h('div', {}, h('h2', {}, 'Where to put your phone'), h('p', {}, WHERE[sport])), setupPicture(sport)));
   }

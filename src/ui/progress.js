@@ -1,11 +1,12 @@
-import { day, dial, fold, h, plural, select, sports, topBar } from './dom.js';
+import { day, dial, fold, h, icon, plural, select, sports, topBar } from './dom.js';
 import { clips, goalFor, goalOf, judge, list, player, prefs, setPrefs } from '../store.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { periods, practiceDays, trends } from '../analysis/practice.js';
 import { lower, tell } from '../analysis/compare.js';
 import { empty } from './art.js';
+import { shareProgress } from './card.js';
 import { line } from './chart.js';
-import { medalStrip } from './medals.js';
+import { earned, medalStrip } from './medals.js';
 
 /** How a player's reps have changed, for one goal at a time. */
 export async function progress() {
@@ -60,10 +61,15 @@ export async function progress() {
       const rest = all.length > 3 && h('button.plain', { type: 'button', onclick: () => { ul.append(...all.slice(3).map(item)); rest.remove(); } }, `See all ${all.length}`);
       wide.push(h('section', {}, h('h2', {}, 'Your practices'), ul, rest));
     }
-    const head = ['', `${w.reps[0].toUpperCase()}${w.reps.slice(1)}`, 'Match', ...problems.map((t) => tell(t).title)];
-    wide.push(strip, fold('All the numbers', null, h('div.table-box', {}, h('table', {}, h('thead', {}, h('tr', {}, head.map((x) => h('th', { scope: 'col' }, x)))),
-      h('tbody', {}, parts.map((p, i) => h('tr', {}, h('th', { scope: 'row' }, name(p)), h('td', {}, String(p.count)), h('td', {}, p.score == null ? '' : `${p.score}%`), problems.map((t) => h('td', {}, `${Math.round(t.shares[i] * 100)}%`))))))),
-    times.length > 0 && calendar(times)));
+    const head = [by === 'week' ? 'Week' : 'Day', `${w.reps[0].toUpperCase()}${w.reps.slice(1)}`, 'Match', ...problems.map((t) => tell(t).title)];
+    wide.push(strip, fold('All the numbers', null, h('div.table-box', { tabIndex: 0, role: 'region', 'aria-label': 'All the numbers' }, h('table', {}, h('thead', {}, h('tr', {}, head.map((x) => h('th', { scope: 'col' }, x)))),
+      h('tbody', {}, parts.map((p, i) => h('tr', {}, h('th', { scope: 'row' }, day(p.start)), h('td', {}, String(p.count)), h('td', {}, p.score == null ? '' : `${p.score}%`), problems.map((t) => h('td', {}, `${Math.round(t.shares[i] * 100)}%`))))))),
+    times.length > 0 && calendar(times)),
+    h('button.plain.wide', { type: 'button', onclick: async () => {
+      const won = (await earned(who)).all.filter((m) => m.at).sort((a, b) => b.at - a.at || b.n - a.n);
+      const made = mine.map((r) => r.created);
+      shareProgress({ who, goal, parts, problems, won, dates: [Math.min(...made), Math.max(...made)] });
+    } }, icon('share'), 'Send my progress'));
     body.replaceChildren(...wide);
     redraw = () => charts.forEach((c) => c());
     if (el.isConnected) redraw();

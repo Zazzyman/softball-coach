@@ -26,7 +26,7 @@ export async function goals() {
     }
   }
   async function draw() {
-    const [all, now] = await Promise.all([clips('goal', sport, who), goalFor(sport, who)]);
+    const [all, now] = await Promise.all([clips('goal', sport, who), player().then((p) => goalFor(sport, p))]);
     el.replaceChildren(...[topBar(sport === 'hitting' ? 'Hitting goals' : 'Pitching goals', '#more'),
       all.length > 0 && h('p', {}, 'Your coach compares you with the goal in use.'),
       h('ul.goals', {}, all.map((g) => h('li', {}, thumb(g),

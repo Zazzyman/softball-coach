@@ -41,10 +41,13 @@ export async function live() {
   const panel = h('div.cue-panel', { hidden: true }, h('div.cue-head', {}, h('div', {}, cue, detail), mark), tally, chips);
   const again = h('div.replay', { hidden: true });
   const rate = h('span.rate');
+  const setVoice = (on) => {
+    p = setPrefs({ voice: on });
+    voiceButton.replaceChildren(icon(on ? 'sound' : 'mute'));
+    voiceButton.setAttribute('aria-label', on ? 'Turn the voice off' : 'Turn the voice on');
+  };
   const voiceButton = iconButton(p.voice ? 'sound' : 'mute', p.voice ? 'Turn the voice off' : 'Turn the voice on', () => {
-    p = setPrefs({ voice: !p.voice });
-    voiceButton.replaceChildren(icon(p.voice ? 'sound' : 'mute'));
-    voiceButton.setAttribute('aria-label', p.voice ? 'Turn the voice off' : 'Turn the voice on');
+    setVoice(!p.voice);
     if (p.voice) wake('Voice on.'); else hush();
   });
   const flipButton = iconButton('flip', 'Use the other camera', async () => {
@@ -74,12 +77,11 @@ export async function live() {
       h('label.check', {}, h('input', { type: 'checkbox', id: 'replay', checked: p.replay, onchange: (e) => { p = setPrefs({ replay: e.target.checked }); } }), h('span', {}, `Show each ${w.rep} again in slow motion`)),
       choice('tracking', 'Camera slow or jumpy? Try fast tracking', [['auto', 'Auto'], ['full', 'Exact'], ['lite', 'Fast']], p.tracking, (v) => { p = setPrefs({ tracking: v, slowPhone: false }); }));
     const tellChosen = () => { options.querySelector('summary span').textContent = chosen() || 'Your coach picks'; };
-    const sound = h('div.sound', {}, h('button.plain', { type: 'button', onclick: () => { p = setPrefs({ voice: true }); wake('This is your coach. Can you hear me from the plate?'); sound.lastElementChild.hidden = false; } }, icon('sound'), 'Test the voice'),
+    const sound = h('div.sound', {}, h('button.plain', { type: 'button', onclick: () => { setVoice(true); wake('This is your coach. Can you hear me from the plate?'); sound.lastElementChild.hidden = false; } }, icon('sound'), 'Test the voice'),
       h('p', { hidden: true }, 'Can’t hear it? Turn silent mode off and the volume up.'));
     intro.replaceChildren(...[
       h('h1', {}, 'Set up your phone'),
       message && h('p.problem', { role: 'alert' }, message),
-      // Someone who has done this before only needs the reminder at hand.
       setupPicture(sport),
       // Someone who has done this before only needs the picture.
       !seasoned && tips,
@@ -121,20 +123,26 @@ export async function live() {
               : 'The coach could not start. Try again.');
   }
 
+  let opens = 0;
   async function openCamera() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera access');
     stopCamera();
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      // 60 pictures a second where the camera can: less blur on fast hands.
-      video: { facingMode: p.camera, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
-    });
-    if (gone) return stopCamera();
+    const mine = opens; // stopping, leaving or another switch makes this one out of date
+    let next;
+    try {
+      next = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        // 60 pictures a second where the camera can: less blur on fast hands.
+        video: { facingMode: p.camera, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+      });
+    } catch (e) { if (mine !== opens) return; throw e; }
+    if (mine !== opens) return next.getTracks().forEach((t) => t.stop());
+    stream = next;
     video.srcObject = stream;
     const front = stream.getVideoTracks()[0].getSettings?.().facingMode === 'user' || p.camera === 'user';
     el.classList.toggle('mirror', front);
     stream.getVideoTracks()[0].addEventListener('ended', () => { if (running) showIntro('The camera stopped. Turn it on again to go on.'); });
-    await video.play();
+    await video.play().catch((e) => { if (mine === opens) throw e; });
     lock = await navigator.wakeLock?.request('screen').catch(() => null);
   }
 
@@ -173,6 +181,7 @@ export async function live() {
   }
 
   function stopCamera() {
+    opens++;
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     lock?.release?.().catch(() => {});
@@ -181,7 +190,7 @@ export async function live() {
 
   /** Ends the practice: says how it went, after what it says to the last rep. */
   async function finish(last = '') {
-    if (practice.over) return;
+    if (gone || practice.over) return;
     practice.over = true;
     running = false;
     const { results, count } = practice;
