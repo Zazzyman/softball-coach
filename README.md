@@ -16,6 +16,8 @@ Everything runs on the phone itself. Videos are never uploaded.
   with separate goals for a full swing, slap and bunt, or for each pitch.
 - **Practices.** Pick a number of reps and, if you like, one thing to work on. At
   the end the coach says what got better and what is next.
+- **A whole practice on video.** Choose a longer video and the coach finds every rep
+  in it, up to three minutes at a time, and makes a practice of them.
 - **Progress.** How close you get to the goal and how often each problem shows, by
   day or by week. Send it to someone as one picture.
 - **Practice days.** The days of this week with practice, and a goal for how many

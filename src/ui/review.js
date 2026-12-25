@@ -81,7 +81,7 @@ export async function review(id) {
       return;
     }
     const parts = [], { faults, matches, skipped } = result;
-    if (result.viewOff) parts.push(h('p.problem', {}, 'This was filmed from a different angle than your goal, so some checks are left out.'));
+    if (result.viewOff) parts.push(h('p.aside', {}, 'This was filmed from a different angle than your goal, so some checks are left out.'));
     if (faults.length) parts.push(first(faults[0]), ...faults.slice(1, 5).map(later));
     else if (matches.length) parts.push(h('section', {}, h('h2', {}, 'This one matched your goal'), h('p', {}, 'Do it again just like that.')));
     else parts.push(h('section', {}, h('h2', {}, 'Nothing could be compared'), h('p', {}, 'Either too little of the body showed, or the checks are turned off in the coach’s settings.')));

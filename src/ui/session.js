@@ -57,7 +57,7 @@ export async function session(id) {
     if (sum.next) {
       const t = tell(sum.next);
       notes.push(h('article', {}, h('span.flag', {}, 'Work on this next'), h('h2', {}, t.title), h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix)));
-    } else notes.push(h('section', {}, h('h2', {}, 'Nothing kept going wrong'), h('p', {}, 'Your last ones matched your goal. Try it at full speed, or against live pitching.')));
+    } else notes.push(h('section', {}, h('h2', {}, 'Nothing kept going wrong'), h('p', {}, `Your last ones matched your goal. Try it at full speed, or ${s.sport === 'pitching' ? 'with a batter standing in' : 'against live pitching'}.`)));
     const top = reps[sum.best];
     if (top && !top.light && sum.count > 1) notes.push(h('section', {}, h('h2', {}, `Your best ${w.rep}`), repList([top], goals, now, 1, () => `${w.act} ${sum.best + 1} of ${sum.count}`),
       canFilm() && h('button.plain.wide', { type: 'button', onclick: () => shareReel({ who, move: s.move, sum, date: day(s.created), top: finest(reps, results) }) }, icon('film'), 'Make a highlight film')));
@@ -66,7 +66,7 @@ export async function session(id) {
     parts.push(h('p', {}, `${plural(reps.length, w.rep, w.reps)} recorded. Open your best one and make it your goal.`));
   }
   const all = repList([...reps].reverse(), goals, goal ?? now, 30);
-  parts.push(goal ? fold(`All ${plural(reps.length, w.rep, w.reps)}`, null, all) : all,
+  parts.push(goal && reps.length > 1 ? fold(`All ${plural(reps.length, w.rep, w.reps)}`, null, all) : all,
     h('div.row', {}, h('a.button.plain', { href: '#home' }, 'Done'), h('a.button.main', { href: '#live' }, 'Go again')));
   return { el: h('section.page.session', { class: goal ? 'page session' : 'page' }, parts), shown: () => { if (cheer) { update(id, { cheered: true }); celebrate(cheer); } } };
 }

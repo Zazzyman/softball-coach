@@ -1,16 +1,17 @@
-import { askText, askWhich, choice, h, icon, iconButton, select, toast, topBar } from './dom.js';
+import { askText, askWhich, choice, fold, h, icon, iconButton, select, toast, topBar } from './dom.js';
 import { FULL, draw, extract, openPicture, openVideo, pictureSize, seek, toJpeg } from '../pose/extract.js';
 import { loadPose } from '../pose/landmarker.js';
 import { KINDS, MOVES, freeName, goalName, moveOf } from '../analysis/moves.js';
 import { Track } from '../analysis/track.js';
 import { KEY_MOMENT } from '../analysis/checks.js';
-import { clips, goalFor, newId, player, prefs, save, sideFor } from '../store.js';
+import { clips, goalFor, newId, player, prefs, put, save, sideFor } from '../store.js';
 import { LM } from '../analysis/landmarks.js';
 import { ClipView, POINTS, frameAt } from './figure.js';
 import { basicButton } from './basics.js';
 import { kitPicture } from './art.js';
 
-const SPAN = 12; // seconds of a long video that are read in one go
+const SPAN = 12; // seconds of a long video that are read for one rep
+const PRACTICE = 180, MOST = 20; // seconds and reps of a whole practice that are read in one go
 
 export const OLD = 'This phone’s software is too old for the body tracking. Update it, on an iPhone to iOS 16.4 or newer, then try again.';
 
@@ -36,7 +37,7 @@ export async function add(kind, over) {
   let [name, move] = start ? [goalName(start), moveOf(start)] : isGoal ? KINDS[sport].find(([n]) => !goals.some((g) => goalName(g) === n)) ?? KINDS[sport][0] : KINDS[sport][0];
   if (old?.analysis.basic) name = freeName(KINDS[sport][0][0], goals); // a real video takes its place
   let w = MOVES[move];
-  let side = sideFor(sport, who), video = null, crop = { ...FULL }, stop = null, gone = false, slow;
+  let side = sideFor(sport, who), video = null, crop = { ...FULL }, stop = null, gone = false, slow, every = !isGoal;
   const body = h('div.add-body');
   const el = h('section.page.add', {}, topBar(old ? `New video: ${goalName(old).toLowerCase()}` : isGoal ? 'Your goal video' : `Check a ${w.rep}`, old ? '#goals' : '#home'), body);
 
@@ -76,7 +77,7 @@ export async function add(kind, over) {
       input,
       h('ul.tips', {},
         h('li', {}, 'Filmed from the side, whole body showing'),
-        h('li', {}, `One clear ${w.rep}. Slow motion is fine`),
+        h('li', {}, isGoal ? `One clear ${w.rep}. Slow motion is fine` : `One ${w.rep}, or a whole practice`),
         isGoal && h('li', {}, 'From the same side you will film yourself')),
       isGoal && h('details.more', {}, h('summary', {}, `Where do I find a good ${w.rep}?`),
         h('p', {}, `Film a teammate, or use your own best one. Saw a good ${w.rep} online? Play it full screen, record your screen, and choose that recording here.`)),
@@ -124,30 +125,51 @@ export async function add(kind, over) {
     stage.addEventListener('pointermove', drag);
     const mover = h('input', { type: 'range', id: 'moment', min: '0', max: String(video.duration), step: '0.03', value: '0', oninput: () => goTo(+mover.value) });
     const zoomer = h('input', { type: 'range', id: 'zoom', min: '1', max: '5', step: '0.1', value: String(zoom), oninput: () => { zoom = +zoomer.value; place(); } });
+    const what = h('label', { for: 'moment' }), look = h('div.sliders', {}, what, mover), find = h('button.main', { type: 'button', onclick: () => {
+      const all = long && every, start = !look.hidden && long ? +mover.value : 0;
+      readStep(start, Math.min(video.duration, start + (all ? PRACTICE : SPAN)), all && {});
+    } });
+    // A long video is one rep somewhere in it, or a whole practice.
+    const suit = () => {
+      const all = long && every;
+      look.hidden = all && video.duration <= PRACTICE;
+      what.textContent = !long ? 'Look through the video' : all ? `Slide to where to start. ${PRACTICE / 60} minutes are read.` : `Slide to just before the ${w.rep}`;
+      find.textContent = `Find ${all ? w.reps : `the ${w.rep}`}`;
+    };
+    suit();
+    // Someone else's goal video may show a player of the other hand; your own is known.
+    const hand = choice('who', isGoal ? (sport === 'hitting' ? 'This player bats' : 'This player throws') : sport === 'hitting' ? 'I bat' : 'I throw', [['R', 'Right'], ['L', 'Left']], side, (v) => { side = v; });
+    // What most videos do without; it opens when one could not be read.
+    const more = fold('Options', 'Zoom, slow motion', !long && look,
+      h('div.sliders', {}, h('label', { for: 'zoom' }, 'Zoom in if the player looks small'), zoomer, h('p.small', {}, 'Leave room for the whole move.')),
+      !isGoal && hand,
+      choice('speed', 'Video speed', [['', 'Not sure'], ['no', 'Normal'], ['yes', 'Slow']], slow === undefined ? '' : slow ? 'yes' : 'no', (v) => { slow = v === '' ? undefined : v === 'yes'; }));
+    more.open = !!problem || slow !== undefined || zoom > 1;
     body.replaceChildren(...[
       problem && h('p.problem', { role: 'alert' }, problem),
       stage,
-      h('div.sliders', {},
-        h('label', { for: 'moment' }, long ? `Slide to just before the ${w.rep}` : 'Look through the video'), mover,
-        h('label', { for: 'zoom' }, 'Zoom in if the player is small or not alone'), zoomer,
-        h('p.small', {}, 'Tap the player to center on them. Leave room for the whole move.')),
-      h('div.options', {},
-        choice('who', isGoal ? (sport === 'hitting' ? 'This player bats' : 'This player throws') : sport === 'hitting' ? 'I bat' : 'I throw', [['R', 'Right'], ['L', 'Left']], side, (v) => { side = v; }),
-        choice('speed', 'Video speed', [['', 'Not sure'], ['no', 'Normal'], ['yes', 'Slow motion']], slow === undefined ? '' : slow ? 'yes' : 'no', (v) => { slow = v === '' ? undefined : v === 'yes'; })),
+      h('p.small', {}, 'More than one person? Tap the player.'),
+      long && !isGoal && choice('every', 'Check', [['yes', `Every ${w.rep}`], ['no', 'Just one']], every ? 'yes' : 'no', (v) => { every = v === 'yes'; suit(); }),
+      long && look, isGoal && hand,
       h('div.row', {}, h('button.plain', { type: 'button', onclick: () => pickStep() }, 'Different video'),
-        h('button.main', { type: 'button', onclick: () => readStep(long ? +mover.value : 0) }, `Find the ${w.rep}`)),
+        find),
+      more,
     ].filter(Boolean));
     place();
     goTo(0.01);
   }
 
-  /** Reads the video: a quick look for the move, then every frame around it. */
-  async function readStep(start, again = false) {
+  /**
+   * Reads the video: a quick look for the move, then every frame around it.
+   * practice: given when every rep in it is wanted; it fills up with what was saved.
+   */
+  async function readStep(start, end, practice, again = false) {
     stop = new AbortController();
     const { signal } = stop;
     const status = h('p', { role: 'status' }, 'Getting ready…'), fill = h('i'), preview = h('canvas');
-    body.replaceChildren(h('div.stage.reading', {}, preview), h('div.bar.big', {}, fill), status,
-      h('div.row', {}, h('button.plain', { type: 'button', onclick: () => { stop.abort(); frameStep(); } }, 'Stop')));
+    body.replaceChildren(...[h('div.stage.reading', {}, preview), h('div.bar.big', {}, fill), status,
+      practice && h('p.small', {}, 'Keep the app open. This can take a few minutes.'),
+      h('div.row', {}, h('button.plain', { type: 'button', onclick: () => { stop.abort(); if (practice?.saved) finish(practice); else frameStep(); } }, 'Stop'))].filter(Boolean));
     const progress = (from, to) => (u) => { fill.style.width = `${(from + (to - from) * u) * 100}%`; };
     const watch = (u, canvas) => {
       if (preview.width !== canvas.width) { preview.width = canvas.width; preview.height = canvas.height; preview.parentNode.style.aspectRatio = `${canvas.width} / ${canvas.height}`; }
@@ -157,34 +179,66 @@ export async function add(kind, over) {
       const load = progress(0, 0.2);
       const pose = await loadPose((u) => { load(u); status.textContent = `Loading the coach, first time only (${Math.round(u * 100)}%)`; });
       signal.throwIfAborted();
-      const end = Math.min(video.duration, start + SPAN);
-      status.textContent = `Looking for the ${w.rep}…`;
+      await stayAwake();
+      status.textContent = `Looking for the ${practice ? w.reps : w.rep}…`;
       const seen = progress(0.2, 0.5);
       const quick = await extract(video, pose, { start, end, fps: Math.min(15, Math.max(10, 90 / (end - start))), crop, pictures: false, signal, onProgress: (u, c) => { seen(u); watch(u, c); } });
       const found = spots(quick.frames);
-      const window = found.length ? around(found[0], start, end) : [start, end];
       const fps = await sourceRate(video);
       signal.throwIfAborted();
+      const readAll = async ([from, to], most, read) => {
+        const clip = await extract(video, pose, { start: from, end: to, fps: Math.min(fps, Math.max(24, most / (to - from))), crop, signal, onProgress: (u, c) => { read(u); watch(u, c); } });
+        return [clip, analyze(clip.frames, {})];
+      };
+      if (practice && found.length !== 1) {
+        // The surest comes first in what was found; a practice goes in order.
+        const todo = found.filter((t) => t > (practice.last ?? -1) + 0.6).sort((a, b) => a - b).slice(0, MOST - (practice.saved ?? 0));
+        for (const [n, t] of todo.entries()) {
+          status.textContent = `Reading ${n + 1} of ${todo.length}…`;
+          await stayAwake(); // again, as a phone lets go of it when another app was opened
+          const [clip, result] = await readAll(around(t, start, end, slow ? 2.2 : 1), 130, progress(0.5 + (0.5 * n) / todo.length, 0.5 + (0.5 * (n + 1)) / todo.length));
+          const at = result.ok && result.times[KEY_MOMENT[move]];
+          // Two spots close together can turn out to be the same one.
+          if (!result.ok || at < (practice.last ?? -1) + 0.6) continue;
+          practice.last = at;
+          await keep(clip, result, practice);
+          signal.throwIfAborted();
+        }
+        return practice.saved ? finish(practice) : frameStep(PROBLEMS[analyze(quick.frames, {}).reason] ?? PROBLEMS[`no-${w.rep}`] ?? PROBLEMS['no-swing']);
+      }
       status.textContent = 'Reading it frame by frame…';
-      const read = progress(0.5, 1);
-      const clip = await extract(video, pose, { start: window[0], end: window[1], fps: Math.min(fps, Math.max(24, 420 / (window[1] - window[0]))), crop, signal, onProgress: (u, c) => { read(u); watch(u, c); } });
-      const result = analyze(clip.frames, {});
+      const [clip, result] = await readAll(found.length ? around(found[0], start, end) : [start, end], 420, progress(0.5, 1));
       if (!result.ok) return frameStep(PROBLEMS[result.reason]);
       confirmStep(clip, result);
     } catch (e) {
       if (e.name === 'AbortError' || gone) return;
-      if (e.name === 'CoachLostError' && !again) return readStep(start, true);
+      if (e.name === 'CoachLostError' && !again) return readStep(start, end, practice, true);
+      if (practice?.saved) { console.error(e); toast('It stopped early. This is what was read so far.'); return finish(practice); }
       console.error(e);
       frameStep(e.old ? OLD : e.name === 'CoachLoadError'
         ? 'Your video is fine, but the coach’s body tracking did not load. Check your connection and try again.'
         : 'The video could not be read all the way. Try again, or try a shorter one.');
-    }
+    } finally { lock?.release?.().catch(() => {}); lock = null; }
   }
+
+  /** Reading takes a while without a touch, and a phone that locks its screen stops it. */
+  let lock = null;
+  async function stayAwake() { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen').catch(() => null) ?? null; }
+
+  /** One rep of a whole practice, saved as soon as it has been read. */
+  async function keep(clip, result, practice) {
+    if (!practice.saved) {
+      practice.id = newId();
+      await put({ id: practice.id, kind: 'session', player: who.id, sport, move, goal: now?.id ?? null, target: 0, created: Date.now() });
+    }
+    await save({ ...await packClip({ kind, side, source: 'upload', clip, result }), player: who.id, session: practice.id, ...(now ? { goal: now.id } : {}) });
+    practice.saved = (practice.saved ?? 0) + 1;
+  }
+  const finish = (practice) => { if (!gone) location.hash = `#session-${practice.id}`; };
 
   const analyze = (frames, more) => w.analyze(frames, { side, slow, ...more });
   const spots = (frames) => w.spots(new Track(frames), side);
-  const around = (t, start, end) => {
-    const k = slow === false ? 1 : 2.2; // slow motion needs a wider look
+  const around = (t, start, end, k = slow === false ? 1 : 2.2) => { // slow motion needs a wider look
     return end - start < 5 ? [start, end] : [Math.max(start, t - 2.2 * k), Math.min(end, t + 0.9 * k)];
   };
 
@@ -252,9 +306,9 @@ export async function add(kind, over) {
 }
 
 const QUESTIONS = {
-  contact: ['Is this contact?', 'Step to the frame where the bat meets the ball. On a dry swing, that is where the hands pass the front hip.'],
-  hold: ['Is this the bunt?', 'Step to a frame where the bat is out and still, just before the ball arrives.'],
-  release: ['Is this the release?', 'Step to the frame where the hand passes the hip and the ball comes out.'],
+  contact: ['Is this contact?', 'If not, use the arrows to find where the bat meets the ball. With no ball, that is where the hands pass the front hip.'],
+  hold: ['Is this the bunt?', 'If not, use the arrows to find where the bat is out and still, just before the ball arrives.'],
+  release: ['Is this the release?', 'If not, use the arrows to find where the hand passes the hip and the ball comes out.'],
 };
 
 /** Trims a clip to the move and adds what the lists need. */
