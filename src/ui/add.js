@@ -190,7 +190,7 @@ export async function add(kind, over) {
         const clip = await extract(video, pose, { start: from, end: to, fps: Math.min(fps, Math.max(24, most / (to - from))), crop, signal, onProgress: (u, c) => { read(u); watch(u, c); } });
         return [clip, analyze(clip.frames, {})];
       };
-      if (practice && found.length !== 1) {
+      if (practice && (found.length !== 1 || practice.saved)) {
         // The surest comes first in what was found; a practice goes in order.
         const todo = found.filter((t) => t > (practice.last ?? -1) + 0.6).sort((a, b) => a - b).slice(0, MOST - (practice.saved ?? 0));
         for (const [n, t] of todo.entries()) {

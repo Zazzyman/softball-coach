@@ -14,6 +14,8 @@ Everything runs on the phone itself. Videos are never uploaded.
   from the plate, and the rep plays again in slow motion.
 - **Players and goals.** Each player has their own goals, history and handedness,
   with separate goals for a full swing, slap and bunt, or for each pitch.
+- **Everyone at a glance.** With several players on one phone, how each of them is
+  doing, what to work on, and one drill that helps the most of them.
 - **Practices.** Pick a number of reps and, if you like, one thing to work on. At
   the end the coach says what got better and what is next.
 - **A whole practice on video.** Choose a longer video and the coach finds every rep

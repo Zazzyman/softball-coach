@@ -3,6 +3,7 @@ import { add } from './ui/add.js';
 import { live } from './ui/live.js';
 import { review } from './ui/review.js';
 import { players } from './ui/players.js';
+import { team } from './ui/team.js';
 import { goals } from './ui/goals.js';
 import { coach } from './ui/coach.js';
 import { progress } from './ui/progress.js';
@@ -30,6 +31,7 @@ const screens = {
   live,
   rep: (id) => review(id),
   players,
+  team,
   goals,
   coach,
   progress,
@@ -48,7 +50,7 @@ const screens = {
 
 // The bar at the bottom, and which part of it each screen belongs to.
 const TABS = [['home', 'Home', 'home'], ['plan', 'Practice', 'list'], ['live', 'Live'], ['progress', 'Progress', 'chart'], ['more', 'More', 'more']];
-const PLACE = { home: 'home', plan: 'plan', drills: 'plan', drill: 'plan', speed: 'plan', progress: 'progress', medals: 'progress', session: 'progress', more: 'more', players: 'more', goals: 'more', coach: 'more', backup: 'more', gift: 'more', rep: '', then: '' };
+const PLACE = { home: 'home', plan: 'plan', drills: 'plan', drill: 'plan', speed: 'plan', progress: 'progress', medals: 'progress', session: 'progress', more: 'more', players: 'more', team: 'more', goals: 'more', coach: 'more', backup: 'more', gift: 'more', rep: '', then: '' };
 const bar = h('nav.tabbar', { 'aria-label': 'Main', hidden: true }, TABS.map(([name, label, picture]) => (picture
   ? h('a', { href: `#${name}`, 'data-tab': name, onclick: again }, icon(picture), h('span', {}, label))
   : h('a.live-tab', { href: '#live', 'aria-label': 'Start live coaching' }, h('img', { src: 'art/ball.webp', alt: '', width: 76, height: 76 }), h('span', { 'aria-hidden': 'true' }, label)))));

@@ -2,7 +2,7 @@
 import { habits, lower, tell } from './compare.js';
 
 // A rep has no score when the coach turned off everything it could be judged on.
-const average = (a) => { const v = a.filter((x) => x != null); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length) : null; };
+export const average = (a) => { const v = a.filter((x) => x != null); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length) : null; };
 const key = (f) => `${f.id}:${f.side}`;
 const share = (results, k) => (results.length ? results.filter((r) => r.faults.some((f) => key(f) === k)).length / results.length : 0);
 
@@ -28,6 +28,17 @@ export function summarize(results) {
     better,
     next: open(habits(n < 4 ? results : end)) ?? open(all) ?? open(end.flatMap((r) => r.faults.slice(0, 1)).reverse()) ?? null,
   };
+}
+
+/** What several players keep doing, most of them first. each: the habits of every player. */
+export function shared(each) {
+  const count = new Map();
+  for (const habit of each.flatMap((all) => all.slice(0, 3))) {
+    const s = count.get(key(habit)) ?? { ...habit, players: 0 };
+    s.players++;
+    count.set(key(habit), s);
+  }
+  return [...count.values()].filter((s) => s.players > 1).sort((a, b) => b.players - a.players || b.check.weight - a.check.weight);
 }
 
 /** How a practice on one check went: right in good of the seen ones. */

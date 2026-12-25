@@ -1,5 +1,5 @@
-import { day, dial, fold, h, icon, pick, plural, select, sports, topBar } from './dom.js';
-import { clips, goalFor, goalOf, judge, list, player, prefs, setPrefs, update } from '../store.js';
+import { day, dial, face, fold, h, icon, pick, plural, select, sports, topBar } from './dom.js';
+import { clips, goalFor, goalOf, judge, list, player, players, prefs, setPrefs, update } from '../store.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { periods, practiceDays, trends } from '../analysis/practice.js';
 import { lower, tell } from '../analysis/compare.js';
@@ -76,7 +76,10 @@ export async function progress() {
   }
 
   const times = rows.filter((r) => r.kind === 'rep' && r.player === who.id && r.source === 'live').map((r) => r.created);
+  // With several players on one phone, it says whose progress this is.
+  const several = (await players()).length > 1;
   el.append(...[topBar('Progress', null, sports(sport, (s) => { setPrefs({ sport: s }); dispatchEvent(new HashChangeEvent('hashchange')); })),
+    several && h('a.whose', { href: '#team' }, face(who.name), h('strong', {}, who.name), h('span', {}, 'See everyone')),
     goals.length > 1 && select('goal-shown', 'Goal', goals.map((g) => [g.id, goalName(g)]), goal.id, (id) => { goal = goals.find((g) => g.id === id); draw(); }), body].filter(Boolean));
   draw();
   let width = 0;

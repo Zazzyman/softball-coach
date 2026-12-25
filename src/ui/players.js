@@ -1,4 +1,4 @@
-import { ask, askText, choice, face, fold, h, icon, toast, topBar } from './dom.js';
+import { ask, askText, choice, face, fold, h, icon, row, toast, topBar } from './dom.js';
 import { addPlayer, player, players as everyone, removePlayer, setPrefs, update } from '../store.js';
 
 export async function players() {
@@ -35,6 +35,7 @@ export async function players() {
         face(p.name), h('span', {}, p.name), h('small', {}, `Bats ${p.bats === 'R' ? 'right' : 'left'}, throws ${p.throws === 'R' ? 'right' : 'left'}`))))),
       h('button.plain', { type: 'button', onclick: add }, icon('plus'), 'Add a player'),
       edit,
+      all.length > 1 && h('ul.menu', {}, row('#team', 'How everyone is doing', '', { tile: 'chart' })),
       h('a.button.main', { href: '#home' }, 'Done')].filter(Boolean));
   }
   await draw();

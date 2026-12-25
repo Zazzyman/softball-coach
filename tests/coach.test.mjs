@@ -7,7 +7,7 @@ import { BAT, CHECKS, PHASES, coached } from '../src/analysis/checks.js';
 import { analyzeBunting } from '../src/analysis/bunting.js';
 import { KINDS, MOVES, freeName } from '../src/analysis/moves.js';
 import { ballLeaves, barrel, batMeets, clearPath, measureBat, restingBall, steady } from '../src/analysis/bat.js';
-import { aimed, changes, medals, periods, practiceDays, spoken, summarize, trends } from '../src/analysis/practice.js';
+import { aimed, changes, medals, periods, practiceDays, shared, spoken, summarize, trends } from '../src/analysis/practice.js';
 import { BASICS } from '../src/analysis/model.js';
 import { mph } from '../src/analysis/speed.js';
 import { Track } from '../src/analysis/track.js';
@@ -430,4 +430,12 @@ test('pitch speed comes with a fair range', () => {
   const m = mph({ seconds: 0.5, feet: 43, fps: 30 });
   assert.ok(Math.abs(m.value - 54.5) < 0.1 && m.low < m.value && m.high > m.value && m.high - m.low < 8);
   assert.ok(mph({ seconds: 0.5, feet: 43, fps: 60 }).high < m.high);
+});
+
+test('what several players keep doing comes first when most of them do it', () => {
+  const habit = (id, side = 'low', weight = 1) => ({ id, side, check: { id, weight }, times: 3, of: 5, off: 1 });
+  const got = shared([[habit('stride', 'high'), habit('hands')], [habit('hands'), habit('stride', 'high')], [habit('hands'), habit('stride')], []]);
+  assert.deepEqual(got.map((s) => [s.id, s.side, s.players]), [['hands', 'low', 3], ['stride', 'high', 2]], 'too long and too short are not the same thing');
+  assert.deepEqual(shared([[habit('hands')], []]), [], 'one player alone is not together');
+  assert.deepEqual(shared([]), []);
 });
