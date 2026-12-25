@@ -209,13 +209,22 @@ function firsts(all) {
   for (const c of all) by.set(`${c.player} ${moveOf(c)}`, c.id); // newest first, so the last one set is the oldest
   return new Set(by.values());
 }
+/** So do the best ones of the newest practice: a long one ends with a look at them. */
+async function bests([newest, ...rest]) {
+  if (!newest?.session) return new Set();
+  const goals = (await list()).filter((r) => r.kind === 'goal' && r.player === newest.player);
+  const marks = [newest, ...rest].filter((c) => c.session === newest.session).map((c) => { const goal = goalOf(c, goals, null); return { id: c.id, at: c.created, score: (goal && judge(c, goal).score) ?? -1 }; });
+  return new Set(marks.sort((a, b) => b.score - a.score || a.at - b.at).slice(0, 3).map((m) => m.id));
+}
 async function trim() {
-  const each = new Map(), all = await videos(), first = firsts(all);
+  const each = new Map(), all = await videos(), first = firsts(all), past = [];
   for (const [i, c] of all.filter((c) => !first.has(c.id)).entries()) {
     const n = (each.get(c.player) ?? 0) + 1;
     each.set(c.player, n);
-    if (n > KEEP_EACH || i >= KEEP_ALL) await lighten(c);
+    if (n > KEEP_EACH || i >= KEEP_ALL) past.push(c);
   }
+  const best = past.length ? await bests(all) : null;
+  for (const c of past) if (!best.has(c.id)) await lighten(c);
 }
 /** Drops a rep's video but keeps its numbers, which progress is drawn from. */
 async function lighten({ id }) {

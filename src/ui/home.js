@@ -91,8 +91,8 @@ export async function stillOf(id, into) {
 export function repList(reps, goals, now, most = 12, name = null) {
   const item = (r) => {
     const goal = goalOf(r, goals, now), result = goal && judge(r, goal), top = result?.faults[0];
-    const about = [when(r.created), goal && goal.id !== now?.id ? goalName(goal) : '', r.starred ? 'starred' : ''].filter(Boolean).join(', ');
-    const inside = [thumb(r),
+    const about = [when(r.created), goal && goal.id !== now?.id ? goalName(goal) : '', r.starred ? 'starred' : '', r.light ? 'no video' : ''].filter(Boolean).join(', ');
+    const inside = [r.light ? h('i.no-video', { 'aria-hidden': 'true' }, icon('film')) : thumb(r),
       h('div', {}, h('strong', {}, name ? name(r) : !result ? 'Not compared yet' : top ? tell(top).title : 'Matched your goal'), h('span', {}, about)),
       result?.score != null && dial(result.score, 'mini')];
     return h('li', {}, r.light ? h('div.rep-row', {}, inside) : h('a.rep-row', { href: `#rep-${r.id}` }, inside));

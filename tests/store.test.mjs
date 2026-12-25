@@ -57,6 +57,19 @@ test('old videos are dropped but their numbers stay, starred ones are kept', asy
   assert.equal(await store.load(reps.at(-3).id), null);
 });
 
+test('the best ones of a long practice keep their video until the next practice', async () => {
+  const me = await wipe(), t = Date.now() - 1e6, goal = clip({ kind: 'goal', created: t });
+  await store.save(goal);
+  const off = () => { const c = clip(); return { ...c, analysis: { ...c.analysis, metrics: Object.fromEntries(Object.entries(c.analysis.metrics).map(([k, m]) => [k, { ...m, value: m.value + 90 }])) } }; };
+  const make = (n, session, good = []) => Array.from({ length: n }, (_, i) => ({ ...(good.includes(i) ? clip() : off()), id: `${session}-${i}`, player: me.id, session, goal: goal.id, created: t + (session === 'one' ? 0 : 5e5) + i }));
+  for (const r of make(75, 'one', [3, 5, 6, 9])) await store.save(r);
+  const has = async (id) => !(await store.list()).find((r) => r.id === id).light;
+  for (const i of [0, 3, 5, 6, 74]) assert.ok(await has(`one-${i}`), `${i} has its video`);
+  for (const i of [1, 4, 9]) assert.ok(!await has(`one-${i}`), `${i} is only numbers now`);
+  for (const r of make(3, 'two')) await store.save(r);
+  assert.ok(!await has('one-3'), 'after that they go like the others');
+});
+
 test('zip files hold up, and damage is noticed', async () => {
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
   const data = new Uint8Array(1000).map((_, i) => i);
