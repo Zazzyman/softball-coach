@@ -53,7 +53,7 @@ export async function keep() {
       choice('what', 'What to save', [['all', 'Everything'], ['few', 'Just the best']], 'all', (v) => { only = v === 'few'; }),
       h('p.small', {}, '“Just the best” saves goals and starred videos, in a smaller file.'),
       h('button.main', { type: 'button', onclick: () => handOver({
-        title: 'Save a backup', name: `Softball backup ${new Date().toLocaleDateString('en-CA')}`, text: 'Keep the file somewhere safe, such as your Files app, a cloud drive or an email to yourself.',
+        title: 'Save a backup', name: `Softball backup ${new Date().toLocaleDateString('en-CA')}`, text: 'Keep the file somewhere other than this phone, such as a cloud drive or a computer.',
         make: async (onProgress) => ({ blob: await backup({ only, onProgress }), ext: 'zip' }), done: () => { setPrefs({ backedUp: Date.now() }); tellLast(); },
       }) }, 'Make a backup'), last),
     h('section.panel', {}, h('h2', {}, 'Open a file'),
