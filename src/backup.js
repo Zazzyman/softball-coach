@@ -92,9 +92,11 @@ export async function open(blob, onProgress = () => {}) {
     if (coach && !coachSettings()) await saveCoach(coach);
     // A new phone starts with an empty player, which has now had its day. So has one given a name that came back with the backup.
     const twin = me.auto || !called(me) || people.some((p) => p.name.trim().toLowerCase() === me.name.trim().toLowerCase());
-    if (twin && people.length && !people.some((p) => p.id === me.id) && !(await list()).some((r) => r.player === me.id)) {
-      await remove(me.id);
-      setPrefs({ player: people.some((p) => p.id === head.now) ? head.now : people[0].id });
+    // It may not be the one in use any more, where an earlier try was cut off halfway.
+    const rows = await list(), spare = (p) => (p.id === me.id ? twin : p.auto) && !people.some((q) => q.id === p.id) && !rows.some((r) => r.player === p.id);
+    if (people.length) for (const p of rows.filter((r) => r.kind === 'player' && spare(r))) {
+      await remove(p.id);
+      if (p.id === me.id) setPrefs({ player: people.some((q) => q.id === head.now) ? head.now : people[0].id });
     }
   } else if (head.type === 'swing' && out.rep) setPrefs({ player: out.rep.player, sport: out.rep.sport });
   if (head.type !== 'backup' && !out.clips && !out.rep && !out.goal) throw new Error('nothing in it');

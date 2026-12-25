@@ -119,6 +119,23 @@ test('a backup brings everything back on an empty phone', async () => {
   assert.equal((await store.clips('rep', 'hitting')).filter((r) => r.light).length, 1, 'the rest keeps its numbers');
 });
 
+test('a restore that was cut off halfway leaves no empty player behind', async () => {
+  await wipe();
+  for (const p of await store.players()) await store.update(p.id, { name: 'Sam', auto: undefined, created: 5 });
+  const sam = (await store.players())[0], rep = clip();
+  await store.save(rep);
+  const file = await backup({});
+  await store.remove(rep.id); await store.remove(sam.id);
+  await store.addPlayer({ name: 'Me', auto: true });
+  // Sam got here before the app was closed, and is older, so in use from then on.
+  await store.addPlayer({ ...sam });
+  store.setPrefs({ player: undefined });
+  assert.equal((await store.player()).id, sam.id);
+  await open(file);
+  assert.deepEqual((await store.players()).map((p) => p.name), ['Sam']);
+  assert.equal((await store.clips('rep')).length, 1);
+});
+
 test('a goal sent to a teammate becomes theirs, a swing opens under its player', async () => {
   const me = await wipe();
   await store.put({ ...me, name: 'Sam', auto: false });
