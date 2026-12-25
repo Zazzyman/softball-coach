@@ -15,6 +15,7 @@ import { moveOf } from './analysis/moves.js';
 
 const KEEP_EACH = 60; // videos of reps kept per player, and in all; starred ones stay
 const KEEP_ALL = 180;
+const MOMENT = 400; // how long one reading of the rows serves, in ms
 let opening = null;
 const memory = { meta: new Map(), frames: new Map() };
 
@@ -49,13 +50,14 @@ async function open() {
 }
 
 async function run(stores, mode, work, again = true) {
+  if (mode === 'readwrite') lately = null;
   const db = await open();
   if (!db) return undefined;
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(stores, mode);
       const req = work(...stores.map((s) => tx.objectStore(s)));
-      tx.oncomplete = () => resolve(req?.result);
+      tx.oncomplete = () => { if (mode === 'readwrite') lately = null; resolve(req?.result); };
       tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('storage'));
     });
   } catch (e) {
@@ -68,7 +70,20 @@ async function run(stores, mode, work, again = true) {
 }
 
 export const persistent = async () => !!(await open());
-const allRows = async () => ((await open()) ? run(['meta'], 'readonly', (m) => m.getAll()) : [...memory.meta.values()]);
+/**
+ * All the small rows. One screen asks for them several times over, which takes
+ * long after a season of practice, so one reading serves for a moment. Any
+ * change made here ends it at once. The rows are shared: copy before changing one.
+ */
+let lately = null;
+async function allRows() {
+  if (!(await open())) return [...memory.meta.values()];
+  if (lately && performance.now() - lately.at < MOMENT) return lately.rows;
+  const mine = lately = { at: performance.now(), rows: run(['meta'], 'readonly', (m) => m.getAll()) };
+  // The moment counts from when they are here, and a reading that failed is not kept.
+  mine.rows.then(() => { mine.at = performance.now(); }, () => { if (lately === mine) lately = null; });
+  return mine.rows;
+}
 const getRow = async (id) => ((await open()) ? run(['meta'], 'readonly', (m) => m.get(id)) : memory.meta.get(id));
 
 /** Writes one row, and the clip's frames where given, as they are. */
@@ -106,7 +121,7 @@ function prepare() {
 /** Everything but the pictures, newest first. */
 export async function list() {
   await prepare();
-  return (await allRows()).sort((a, b) => b.created - a.created);
+  return [...await allRows()].sort((a, b) => b.created - a.created);
 }
 
 export const players = async () => (await list()).filter((r) => r.kind === 'player').sort((a, b) => a.created - b.created);
