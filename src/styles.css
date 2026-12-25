@@ -698,3 +698,12 @@ tbody th { white-space: nowrap; font-weight: 600; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media (max-height: 365px) and (orientation: landscape) { .hero-text:has(.stack) p { display: none; } }
+/* Narrower than any phone: someone made the page larger to read it better. */
+@media (max-width: 319px) {
+  header.bar.root { flex-wrap: wrap; }
+  header.bar.root > h1 { flex: 1 0 100%; }
+  header.bar.root > .tabs { margin-left: 6px; }
+  .tabbar { width: calc(100vw - 8px); padding: 0 3px; grid-template-columns: 1fr 1fr 70px 1fr 1fr; }
+  .tabbar .live-tab img { width: 66px; height: 66px; }
+}
+@media (max-width: 269px) { .tabbar a:not([aria-current], .live-tab) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
