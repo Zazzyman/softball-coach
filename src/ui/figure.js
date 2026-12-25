@@ -195,3 +195,10 @@ export function frameAt(clip, time) {
   for (let i = 1; i < clip.frames.length; i++) if (Math.abs(clip.frames[i].t - time) < Math.abs(clip.frames[best].t - time)) best = i;
   return best;
 }
+
+/** The part of a clip in which the bat is worth drawing. */
+export function batPath(clip) {
+  if (!clip.bat || !(clip.bat.clear || clip.bat.ball)) return null;
+  const { times: t, stretch } = clip.analysis;
+  return { bat: clip.bat, from: frameAt(clip, t.launch - 0.1 * stretch), to: frameAt(clip, t.contact + 0.1 * stretch) };
+}

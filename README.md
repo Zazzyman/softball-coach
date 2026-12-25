@@ -33,8 +33,8 @@ Everything runs on the phone itself. Videos are never uploaded.
 - **Coach's settings.** Reword the tips, change how strict each check is, or turn
   off what you don't teach. Send the settings to other phones as a file. Pick the
   voice you like to listen to, and how fast it talks.
-- **Sending.** A slow-motion video or a picture with the tips on it, or a file that
-  opens in someone else's app.
+- **Sending.** A slow-motion video or a picture with the tips on it, a highlight film
+  of a practice's best reps, or a file that opens in someone else's app.
 - **A link for someone.** It opens the app with a welcome in their name. The words
   travel in the part of the link that browsers never send to a server.
 - **Backup.** Everything in one file, to bring back later or on another phone.

@@ -11,6 +11,8 @@ import { toJpeg } from '../pose/extract.js';
 
 export const INK = '#0a1f19', PINE = '#0a2a22', BALL = '#dff02a', CHALK = '#f4f7f1', MIST = '#a9bdb4';
 export const HEAD = '"Mona Sans", system-ui, sans-serif', TEXT = HEAD;
+/** The first kind of video this browser can make, [type, ending], or nothing. */
+export const recorderType = () => globalThis.MediaRecorder && HTMLCanvasElement.prototype.captureStream && TYPES.find(([t]) => MediaRecorder.isTypeSupported(t));
 const TYPES = [['video/mp4;codecs=avc1.42E01F', 'mp4'], ['video/mp4', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm', 'webm']];
 
 export function shareRep({ clip, goal, result, who, mine, theirs }) {
@@ -19,7 +21,7 @@ export function shareRep({ clip, goal, result, who, mine, theirs }) {
   const views = [mine, theirs].filter(Boolean).map((v) => new ClipView(v.clip, { box: v.box, flip: v.flip }));
   const faults = result?.faults.slice(0, 3) ?? [];
   const tips = faults.map((f) => `${tell(f).title}: ${tell(f).fix}`).join('\n');
-  const type = globalThis.MediaRecorder && HTMLCanvasElement.prototype.captureStream && TYPES.find(([t]) => MediaRecorder.isTypeSupported(t));
+  const type = recorderType();
   const parts = { views, clip, goal, faults, title, score: result?.score };
   handOver({
     title: `Send this ${w.rep}`, name: title.replaceAll('’', ''), text: 'Only send it to people who may see this player’s video.', message: [title, tips].filter(Boolean).join('\n'),
@@ -59,7 +61,7 @@ export function ring(ctx, score, x, y, r) {
   ctx.textAlign = 'left';
 }
 /** The dark ground everything stands on. */
-function ground(ctx, W, H) {
+export function ground(ctx, W, H) {
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, '#12402f'); g.addColorStop(0.5, PINE); g.addColorStop(1, '#061a15');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -117,8 +119,7 @@ async function poster(parts) {
 
 const SLOW = 0.3, STOP = 3400; // speed of the slow motion; how long a tip stays, in ms
 
-/** Plays the rep onto a canvas and records it, so it takes as long as it lasts. */
-async function film(parts, [mimeType, ext], onProgress, signal) {
+async function film(parts, type, onProgress, signal) {
   await fonts();
   await Promise.all(parts.views.map((v) => v.ready()));
   signal.throwIfAborted();
@@ -141,6 +142,11 @@ async function film(parts, [mimeType, ext], onProgress, signal) {
       write(ctx, score == null ? 'Slow motion' : 'Match with the goal, in slow motion', 32, y + 8, W - (score == null ? 64 : 230), `450 24px ${TEXT}`, 33, MIST);
     }
   };
+  return record(c, draw, total, type, onProgress, signal);
+}
+
+/** Plays draw(ms) onto a canvas and records it, so it takes as long as it lasts. */
+export async function record(c, draw, total, [mimeType, ext], onProgress, signal) {
   await draw(0);
   const stream = c.captureStream(30), recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4e6 }), chunks = [];
   recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };

@@ -1,4 +1,4 @@
-import { day, dial, fold, h, plural, topBar, when } from './dom.js';
+import { day, dial, fold, h, icon, plural, topBar, when } from './dom.js';
 import { clips, goalFor, goalOf, judge, list, player, players, update } from '../store.js';
 import { MOVES, moveOf } from '../analysis/moves.js';
 import { checkById } from '../analysis/checks.js';
@@ -7,7 +7,11 @@ import { tell } from '../analysis/compare.js';
 import { empty } from './art.js';
 import { repList } from './home.js';
 import { celebrate } from './film.js';
+import { canFilm, shareReel } from './reel.js';
 import { earned, medal, medalName } from './medals.js';
+
+/** The three best reps that still have their video, best first. */
+const finest = (reps, results) => reps.map((rep, i) => ({ rep, n: i + 1, score: results[i].score })).filter((x) => !x.rep.light && x.score != null).sort((a, b) => b.score - a.score || a.n - b.n).slice(0, 3);
 
 /** How one practice went. */
 export async function session(id) {
@@ -51,7 +55,8 @@ export async function session(id) {
       notes.push(h('article', {}, h('span.flag', {}, 'Work on this next'), h('h2', {}, t.title), h('p', {}, t.why), h('p.drill', {}, h('strong', {}, 'Try this: '), t.fix)));
     } else notes.push(h('section', {}, h('h2', {}, 'Nothing kept going wrong'), h('p', {}, 'Your last ones matched your goal. Try it at full speed, or against live pitching.')));
     const top = reps[sum.best];
-    if (top && !top.light && sum.count > 1) notes.push(h('section', {}, h('h2', {}, `Your best ${w.rep}`), repList([top], goals, now, 1, () => `${w.act} ${sum.best + 1} of ${sum.count}`)));
+    if (top && !top.light && sum.count > 1) notes.push(h('section', {}, h('h2', {}, `Your best ${w.rep}`), repList([top], goals, now, 1, () => `${w.act} ${sum.best + 1} of ${sum.count}`),
+      canFilm() && h('button.plain.wide', { type: 'button', onclick: () => shareReel({ who, move: s.move, sum, date: day(s.created), top: finest(reps, results) }) }, icon('film'), 'Make a highlight film')));
     parts.push(h('div.notes', {}, notes));
   } else {
     parts.push(h('p', {}, `${plural(reps.length, w.rep, w.reps)} recorded. Open your best one and make it your goal.`));

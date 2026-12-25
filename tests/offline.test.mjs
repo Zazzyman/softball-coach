@@ -5,7 +5,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const reach = async (file, seen = new Set()) => {
   if (seen.has(file)) return seen;
   seen.add(file);
@@ -25,4 +25,16 @@ test('files that load later are on the list to fetch ahead', async () => {
   const list = [...(await readFile(join(src, 'ui/install.js'), 'utf8')).match(/LATER = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(list, later);
   assert.ok(first.size > 25, `only ${first.size} of the files were followed, such as ${relative(src, [...first].at(-1))}`);
+});
+
+test('the page asks for every part of the app at once', async () => {
+  const seen = new Set();
+  const follow = async (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const [, a, b] of (await readFile(file, 'utf8')).matchAll(/^\s*(?:import|export)\b[^'"]*?from\s*'(\.[^']+)'|^import\s*'(\.[^']+)'/gm)) await follow(join(dirname(file), a ?? b));
+  };
+  await follow(join(src, 'app.js'));
+  const listed = [...(await readFile(join(root, 'index.html'), 'utf8')).matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...listed].sort(), [...seen].map((f) => relative(root, f).replaceAll('\\', '/')).sort());
 });

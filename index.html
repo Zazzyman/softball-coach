@@ -17,10 +17,70 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="vendor/fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="src/styles.css">
+<style>/* Just the loading screen, to show it before the rest is here. */
+html { background: #061a15; } body { margin: 0; font: 440 17px/1.5 system-ui, sans-serif; }
+.boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; padding: 24px; text-align: center; background: #061a15; color: #f4f7f1; }
+.spinner { width: 60px; height: 60px; }
+</style>
+<link rel="preload" href="src/styles.css" as="style">
+<!-- Every part of the app, asked for at once. Otherwise each is only found inside another, one wait after the next on a weak signal. A test keeps this complete. -->
+<link rel="modulepreload" href="src/app.js">
+<link rel="modulepreload" href="src/ui/home.js">
+<link rel="modulepreload" href="src/ui/add.js">
+<link rel="modulepreload" href="src/ui/live.js">
+<link rel="modulepreload" href="src/ui/review.js">
+<link rel="modulepreload" href="src/ui/players.js">
+<link rel="modulepreload" href="src/ui/goals.js">
+<link rel="modulepreload" href="src/ui/coach.js">
+<link rel="modulepreload" href="src/ui/progress.js">
+<link rel="modulepreload" href="src/ui/session.js">
+<link rel="modulepreload" href="src/ui/keep.js">
+<link rel="modulepreload" href="src/ui/more.js">
+<link rel="modulepreload" href="src/ui/plan.js">
+<link rel="modulepreload" href="src/ui/drills.js">
+<link rel="modulepreload" href="src/ui/medals.js">
+<link rel="modulepreload" href="src/ui/speed.js">
+<link rel="modulepreload" href="src/ui/then.js">
+<link rel="modulepreload" href="src/ui/gift.js">
+<link rel="modulepreload" href="src/ui/dom.js">
+<link rel="modulepreload" href="src/ui/film.js">
+<link rel="modulepreload" href="src/ui/install.js">
+<link rel="modulepreload" href="src/store.js">
+<link rel="modulepreload" href="src/ui/art.js">
+<link rel="modulepreload" href="src/analysis/compare.js">
+<link rel="modulepreload" href="src/ui/basics.js">
+<link rel="modulepreload" href="src/analysis/moves.js">
+<link rel="modulepreload" href="src/ui/figure.js">
+<link rel="modulepreload" href="src/analysis/checks.js">
+<link rel="modulepreload" href="src/ui/setup.js">
+<link rel="modulepreload" href="src/pose/extract.js">
+<link rel="modulepreload" href="src/pose/landmarker.js">
+<link rel="modulepreload" href="src/analysis/track.js">
+<link rel="modulepreload" href="src/analysis/landmarks.js">
+<link rel="modulepreload" href="src/live/watcher.js">
+<link rel="modulepreload" href="src/analysis/practice.js">
+<link rel="modulepreload" href="src/voice.js">
+<link rel="modulepreload" href="src/ui/play.js">
+<link rel="modulepreload" href="src/ui/share.js">
+<link rel="modulepreload" href="src/ui/ink.js">
+<link rel="modulepreload" href="src/backup.js">
+<link rel="modulepreload" href="src/ui/send.js">
+<link rel="modulepreload" href="src/ui/card.js">
+<link rel="modulepreload" href="src/ui/reel.js">
+<link rel="modulepreload" href="src/ui/chart.js">
+<link rel="modulepreload" href="src/analysis/speed.js">
+<link rel="modulepreload" href="src/welcome.js">
+<link rel="modulepreload" href="src/analysis/model.js">
+<link rel="modulepreload" href="src/analysis/hitting.js">
+<link rel="modulepreload" href="src/analysis/bunting.js">
+<link rel="modulepreload" href="src/analysis/pitching.js">
+<link rel="modulepreload" href="vendor/mediapipe/vision_bundle.mjs">
+<link rel="modulepreload" href="src/zip.js">
 </head>
 <body>
 <main id="app"><div class="boot"><i class="spinner"></i><span>Loading Softball coach…</span></div></main>
+<!-- Down here, so that the loading screen does not wait for it. -->
+<link rel="stylesheet" href="src/styles.css">
 <noscript>Softball coach needs JavaScript to run.</noscript>
 <script src="src/boot.js"></script>
 <script type="module" src="src/app.js"></script>

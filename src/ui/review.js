@@ -3,7 +3,7 @@ import { batChecks, clips, goalFor, goalOf, goalsLike, judge, load, newId, playe
 import { compare, tell } from '../analysis/compare.js';
 import { BAT, KEY_MOMENT } from '../analysis/checks.js';
 import { KINDS, MOVES, freeName, goalName, moveOf } from '../analysis/moves.js';
-import { ClipView, bounds, fitBody, frameAt, matchTime, shaped } from './figure.js';
+import { ClipView, batPath, bounds, fitBody, frameAt, matchTime, shaped } from './figure.js';
 import { controls } from './play.js';
 import { earlier } from './then.js';
 import { shareRep } from './share.js';
@@ -219,11 +219,4 @@ export async function review(id) {
     el, shown: () => lookForBat(),
     leave: () => { reading?.abort(); play.leave(); mine.dispose(); theirs?.dispose(); },
   };
-}
-
-/** The part of a clip in which the bat is worth drawing. */
-export function batPath(clip) {
-  if (!clip.bat || !(clip.bat.clear || clip.bat.ball)) return null;
-  const { times: t, stretch } = clip.analysis;
-  return { bat: clip.bat, from: frameAt(clip, t.launch - 0.1 * stretch), to: frameAt(clip, t.contact + 0.1 * stretch) };
 }

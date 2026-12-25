@@ -1,4 +1,4 @@
-// Times a pitch, or a run to first, from an ordinary video: she marks where it
+// Times a pitch, or a run to first, from an ordinary video: you mark where it
 // starts and where it ends, and the app does the arithmetic.
 import { ask, choice, day, h, icon, iconButton, menu, toast, topBar } from './dom.js';
 import { list, newId, player, prefs, put, remove, setPrefs } from '../store.js';

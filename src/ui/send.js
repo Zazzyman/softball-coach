@@ -35,9 +35,9 @@ export async function outlets(blob, name, { text = '', done = () => {} } = {}) {
 /**
  * A box that makes a file, or lets the player choose which one, and hands it over.
  * kinds: [{ title, about, make }]; or give make itself for a single kind.
- * make(onProgress, signal) resolves { blob, ext, preview: 'video' | 'image' }.
+ * wait: what to say meanwhile. make(onProgress, signal) resolves { blob, ext, preview: 'video' | 'image' }.
  */
-export function handOver({ title, text, name, message = '', make, kinds, done }) {
+export function handOver({ title, text, name, message = '', wait = 'Getting it ready…', make, kinds, done }) {
   const stop = new AbortController(), body = h('div.hand-over');
   let release = () => {};
   const box = h('dialog.ask', { 'aria-label': title, onclose: () => { stop.abort(); release(); box.remove(); } }, body);
@@ -48,7 +48,7 @@ export function handOver({ title, text, name, message = '', make, kinds, done })
 
   async function start(work) {
     const fill = h('i');
-    body.replaceChildren(h('h2', {}, title), h('p', { role: 'status' }, 'Getting it ready…'), h('div.bar.big', {}, fill), h('div.row', {}, close));
+    body.replaceChildren(h('h2', {}, title), h('p', { role: 'status' }, wait), h('div.bar.big', {}, fill), h('div.row', {}, close));
     try {
       const { blob, ext, preview } = await work((u) => { fill.style.width = `${Math.round(u * 100)}%`; }, stop.signal);
       if (stop.signal.aborted) return;
@@ -57,14 +57,17 @@ export function handOver({ title, text, name, message = '', make, kinds, done })
       release = () => { buttons.release?.(); if (url) URL.revokeObjectURL(url); };
       const show = preview === 'video' ? h('video', { src: url, controls: true, loop: true, muted: true, autoplay: true, playsInline: true }) : preview === 'image' ? h('img', { src: url, alt: 'What will be sent' }) : null;
       show?.setAttribute('playsinline', '');
+      // Some browsers say they can make a video and then make one that does not play.
+      if (preview === 'video') show.onerror = () => failed('Your browser could not make this video.');
       body.replaceChildren(h('h2', {}, 'Ready'), ...(show ? [show] : [h('p', {}, text)]), h('p.small', {}, `${ext.toUpperCase()}, ${size(blob.size)}`),
         h('div.row', {}, close, ...buttons));
     } catch (e) {
       if (stop.signal.aborted) return;
       console.error(e);
-      body.replaceChildren(h('h2', {}, title), h('p.problem', { role: 'alert' }, e.message === 'too big' ? 'That is too much for one file. Try the smaller choice.' : 'It could not be made on this device. Try another way.'), h('div.row', {}, close));
+      failed(e.message === 'too big' ? 'That is too much for one file. Try the smaller choice.' : 'It could not be made on this device.');
     }
   }
+  const failed = (text) => { if (box.open) body.replaceChildren(h('h2', {}, title), h('p.problem', { role: 'alert' }, text), h('div.row', {}, close, kinds && h('button.main', { type: 'button', onclick: choose }, 'Choose another'))); };
   document.body.append(box);
   if (kinds) choose(); else start(make);
   box.showModal();
