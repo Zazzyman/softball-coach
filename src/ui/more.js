@@ -24,6 +24,7 @@ export async function more() {
       row('#goals', 'Goals', '', { tile: 'target' }),
       row('#coach', 'Coach’s settings', rules, { tile: 'whistle' })),
     h('ul.menu', {},
+      row('#help', 'Help', '', { tile: 'help' }),
       !hosted() && row('#gift', 'Give this app to someone', '', { tile: 'gift' }),
       row('#backup', 'Backup and files', due ? `${since}. Save one to be safe` : '', { tile: 'box', alert: due }),
       offline,

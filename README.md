@@ -43,6 +43,8 @@ Everything runs on the phone itself. Videos are never uploaded.
   of a practice's best reps, or a file that opens in someone else's app.
 - **A link for someone.** It opens the app with a welcome in their name. The words
   travel in the part of the link that browsers never send to a server.
+- **Help.** Short answers for when the coach can't be heard, the camera is blocked or
+  swings are missed.
 - **Backup.** Everything in one file, to bring back later or on another phone.
 
 ## Try it

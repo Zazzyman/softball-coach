@@ -222,6 +222,7 @@ header.bar > a.round:first-child { margin-left: 4px; }
 .tips li::before { content: ''; position: absolute; left: 0; top: .1em; width: 21px; height: 21px; border-radius: 50%; background: var(--main); }
 .tips li::after { content: ''; position: absolute; left: 7.500px; top: .42em; width: 5px; height: 9px; border: solid var(--on-main); border-width: 0 2px 2px 0; transform: rotate(42deg); }
 .aside { padding: 15px 18px; border-radius: 18px; background: var(--field); }
+.problem a { color: inherit; text-underline-offset: 3px; }
 .problem { padding: 15px 18px; border-radius: 18px; background: color-mix(in srgb, var(--alert) 9%, var(--card)); color: var(--alert); font-weight: 600; }
 .note { padding: 15px 18px; border-radius: 18px; background: var(--field); }
 .stage { position: relative; width: 100%; margin: 0 auto; background: var(--night); border-radius: 22px; overflow: hidden; touch-action: none; }

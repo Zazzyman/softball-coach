@@ -61,7 +61,7 @@ export async function live() {
 
   const say = (text) => { if (p.voice) speak(text); };
 
-  function showIntro(message) {
+  function showIntro(message, blocked = false) {
     running = false;
     panel.hidden = true;
     intro.hidden = false;
@@ -81,7 +81,7 @@ export async function live() {
       h('p', { hidden: true }, 'Can’t hear it? Turn silent mode off and the volume up.'));
     intro.replaceChildren(...[
       h('h1', {}, 'Set up your phone'),
-      message && h('p.problem', { role: 'alert' }, message),
+      message && h('p.problem', { role: 'alert' }, message, blocked && ' ', blocked && h('a', { href: '#help-camera' }, 'Show me how')),
       setupPicture(sport),
       // Someone who has done this before only needs the picture.
       !seasoned && tips,
@@ -117,12 +117,12 @@ export async function live() {
     if (gone) return;
     const hosted = !!globalThis.claude;
     showIntro(e.name === 'NotAllowedError'
-      ? hosted ? 'The camera did not start. If you just chose Allow, try once more. The Claude app cannot use the camera, so there you need to open this page in Safari or Chrome.' : 'The camera is blocked for this page. Allow it in your browser’s settings for this site, then try again.'
+      ? hosted ? 'The camera did not start. If you just chose Allow, try once more. The Claude app cannot use the camera, so there you need to open this page in Safari or Chrome.' : 'The camera is blocked. It has to be allowed before your coach can see you.'
       : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No camera was found on this device. You can still check a video from the start page.'
         : e.name === 'NotReadableError' ? 'Another app is using the camera. Close it, then try again.'
           : e.old ? OLD : !navigator.mediaDevices ? 'This browser gives no access to the camera. Open the page over https in Safari or Chrome.'
             : e.name === 'CoachLoadError' ? 'The coach’s body tracking did not load. Check your connection and try again.'
-              : 'The coach could not start. Try again.');
+              : 'The coach could not start. Try again.', e.name === 'NotAllowedError' && !hosted);
   }
 
   let opens = 0;
