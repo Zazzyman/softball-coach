@@ -43,7 +43,7 @@ export async function plan() {
   const coach = (text, only, count) => h('button.main', { type: 'button', onclick: () => practiceOn(who, move, only, count) }, text);
   const steps = [step('warm', 'Warm up', WARM[sport])];
   if (!work.length) {
-    steps.push(step('look', `Show the coach 10 ${w.reps}`, reps.length ? 'Nothing keeps going wrong. See if it holds for 10 in a row.' : 'Your coach watches first, then plans what you need.', { go: coach('Start', null, 10), did: now.length > 0 }));
+    steps.push(step('look', `Show the coach 10 ${w.reps}`, mine.length ? 'Nothing keeps going wrong. See if it holds for 10 in a row.' : 'Your coach watches first, then plans what you need.', { go: coach('Start', null, 10), did: now.length > 0 }));
   } else {
     for (const f of work) {
       const t = tell(f);

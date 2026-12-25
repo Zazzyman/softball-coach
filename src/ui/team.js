@@ -11,12 +11,12 @@ export async function team() {
     const [goals, goal, reps] = await Promise.all([clips('goal', sport, who), goalFor(sport, who), clips('rep', sport, who)]);
     const lately = goal ? reps.filter((r) => goalOf(r, goals, goal)?.id === goal.id).slice(0, 12).map((r) => judge(r, goal)) : [];
     const days = practiceDays(rows.filter((r) => r.kind === 'rep' && r.player === who.id && r.source === 'live').map((r) => r.created)).thisWeek;
-    return { who, goal, last: reps[0]?.created, score: average(lately.map((r) => r.score)), work: habits(lately), days };
+    return { who, goal, last: reps[0]?.created, score: average(lately.map((r) => r.score)), seen: lately.length, work: habits(lately), days };
   }));
 
-  const item = ({ who, goal, last, score, work, days }) => h('li', {}, h('button', { type: 'button', onclick: () => { setPrefs({ player: who.id }); location.hash = '#progress'; } },
+  const item = ({ who, goal, last, score, seen, work, days }) => h('li', {}, h('button', { type: 'button', onclick: () => { setPrefs({ player: who.id }); location.hash = '#progress'; } },
     face(who.name), h('div', {}, h('span', {}, who.name),
-      h('small', {}, !last ? `No ${MOVES[sport].reps} yet` : work.length ? `Work on: ${lower(tell(work[0]).label)}` : goal ? 'Nothing keeps going wrong' : 'No goal yet'),
+      h('small', {}, !last ? `No ${MOVES[sport].reps} yet` : work.length ? `Work on: ${lower(tell(work[0]).label)}` : seen ? 'Nothing keeps going wrong' : goal ? 'New goal, nothing to compare yet' : 'No goal yet'),
       last && h('small', {}, days ? `${who.weekly ? `${days} of ${who.weekly} days` : plural(days, 'day')} this week` : `Last on ${day(last)}`)),
     score != null && dial(score, 'mini')));
 

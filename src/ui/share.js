@@ -160,9 +160,12 @@ export async function record(c, draw, total, [mimeType, ext], onProgress, signal
       onProgress(ms / total);
       await new Promise((r) => setTimeout(r, 25)); // unlike frames, this goes on in the background
     }
-  } finally { if (recorder.state !== 'inactive') recorder.stop(); }
-  await ended;
-  stream.getTracks().forEach((t) => t.stop());
+    if (recorder.state !== 'inactive') recorder.stop();
+    await ended;
+  } finally {
+    if (recorder.state !== 'inactive') recorder.stop();
+    stream.getTracks().forEach((t) => t.stop());
+  }
   const blob = new Blob(chunks, { type: mimeType.split(';')[0] });
   if (blob.size < 2000) throw new Error('empty recording');
   return { blob, ext, preview: 'video' };

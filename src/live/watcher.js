@@ -99,12 +99,15 @@ export class Watcher {
   }
 }
 
-/** Keeps out things that are fast but no swing or pitch: throws, waves, walking. */
-export function plausible(track, r) {
+/**
+ * Keeps out things that are fast but no swing or pitch: throws, waves, walking.
+ * stretch: how many times slowed the footage is, where that is known.
+ */
+export function plausible(track, r, stretch = 1) {
   const { events: e, scale, dir } = r;
   if (r.sport !== 'pitching') {
-    if (r.topSpeed < SWING_SPEED) return false;
-    const time = track.t[e.contact] - track.t[e.launch];
+    if (r.topSpeed * stretch < SWING_SPEED) return false;
+    const time = (track.t[e.contact] - track.t[e.launch]) / stretch;
     if (time < 0.05 || time > 0.5) return false;
     const travel = dir * (track.hands(e.finish).x - track.hips(e.finish).x - track.hands(e.launch).x + track.hips(e.launch).x);
     let most = travel;
@@ -112,8 +115,8 @@ export function plausible(track, r) {
     const ready = track.hands(e.launch).y < track.hips(e.launch).y - scale * 0.25;
     return most > scale * 0.7 && ready;
   }
-  if (r.topSpeed < PITCH_SPEED) return false;
-  const time = track.t[e.release] - track.t[e.top];
+  if (r.topSpeed * stretch < PITCH_SPEED) return false;
+  const time = (track.t[e.release] - track.t[e.top]) / stretch;
   if (time < 0.08 || time > 0.6) return false;
   // An overhand throw turns the arm the other way for the way the feet point.
   const lead = sideOf(r.side === 'R' ? 'L' : 'R'), rear = sideOf(r.side);

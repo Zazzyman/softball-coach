@@ -4,7 +4,8 @@ import { loadPose } from '../pose/landmarker.js';
 import { KINDS, MOVES, freeName, goalName, moveOf } from '../analysis/moves.js';
 import { Track } from '../analysis/track.js';
 import { KEY_MOMENT } from '../analysis/checks.js';
-import { clips, goalFor, newId, player, prefs, put, save, sideFor } from '../store.js';
+import { plausible } from '../live/watcher.js';
+import { clips, goalFor, newId, player, prefs, put, remove, save, sideFor } from '../store.js';
 import { LM } from '../analysis/landmarks.js';
 import { ClipView, POINTS, frameAt } from './figure.js';
 import { basicButton } from './basics.js';
@@ -166,10 +167,13 @@ export async function add(kind, over) {
   async function readStep(start, end, practice, again = false) {
     stop = new AbortController();
     const { signal } = stop;
+    // Reading takes a while without a touch, and a phone that locks its screen stops it.
+    let lock = null;
+    const stayAwake = async () => { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen').catch(() => null) ?? null; };
     const status = h('p', { role: 'status' }, 'Getting ready…'), fill = h('i'), preview = h('canvas');
     body.replaceChildren(...[h('div.stage.reading', {}, preview), h('div.bar.big', {}, fill), status,
       practice && h('p.small', {}, 'Keep the app open. This can take a few minutes.'),
-      h('div.row', {}, h('button.plain', { type: 'button', onclick: () => { stop.abort(); if (practice?.saved) finish(practice); else frameStep(); } }, 'Stop'))].filter(Boolean));
+      h('div.row', {}, h('button.plain', { type: 'button', onclick: async () => { stop.abort(); await practice?.saving?.catch(() => {}); if (practice?.saved) finish(practice); else frameStep(); } }, 'Stop'))].filter(Boolean));
     const progress = (from, to) => (u) => { fill.style.width = `${(from + (to - from) * u) * 100}%`; };
     const watch = (u, canvas) => {
       if (preview.width !== canvas.width) { preview.width = canvas.width; preview.height = canvas.height; preview.parentNode.style.aspectRatio = `${canvas.width} / ${canvas.height}`; }
@@ -186,9 +190,9 @@ export async function add(kind, over) {
       const found = spots(quick.frames);
       const fps = await sourceRate(video);
       signal.throwIfAborted();
-      const readAll = async ([from, to], most, read) => {
+      const readAll = async ([from, to], most, read, more = {}) => {
         const clip = await extract(video, pose, { start: from, end: to, fps: Math.min(fps, Math.max(24, most / (to - from))), crop, signal, onProgress: (u, c) => { read(u); watch(u, c); } });
-        return [clip, analyze(clip.frames, {})];
+        return [clip, analyze(clip.frames, more)];
       };
       if (practice && (found.length !== 1 || practice.saved)) {
         // The surest comes first in what was found; a practice goes in order.
@@ -196,15 +200,19 @@ export async function add(kind, over) {
         for (const [n, t] of todo.entries()) {
           status.textContent = `Reading ${n + 1} of ${todo.length}…`;
           await stayAwake(); // again, as a phone lets go of it when another app was opened
-          const [clip, result] = await readAll(around(t, start, end, slow ? 2.2 : 1), 130, progress(0.5 + (0.5 * n) / todo.length, 0.5 + (0.5 * (n + 1)) / todo.length));
+          const [clip, result] = await readAll(around(t, start, end, slow ? 2.2 : 1), 130, progress(0.5 + (0.5 * n) / todo.length, 0.5 + (0.5 * (n + 1)) / todo.length), { near: t, slow: !!slow });
           const at = result.ok && result.times[KEY_MOMENT[move]];
+          // Nobody is asked about each one, so it has to look like the real thing, as in front of the camera.
+          if (!result.ok || (move !== 'bunting' && !plausible(new Track(clip.frames), result, result.stretch))) continue;
           // Two spots close together can turn out to be the same one.
-          if (!result.ok || at < (practice.last ?? -1) + 0.6) continue;
+          if (at < (practice.last ?? -1) + 0.6 * result.stretch) continue;
           practice.last = at;
-          await keep(clip, result, practice);
+          await (practice.saving = keep(clip, result, practice));
           signal.throwIfAborted();
         }
-        return practice.saved ? finish(practice) : frameStep(PROBLEMS[analyze(quick.frames, {}).reason] ?? PROBLEMS[`no-${w.rep}`] ?? PROBLEMS['no-swing']);
+        if (practice.saved) return finish(practice);
+        if (!found.length) return frameStep(PROBLEMS[analyze(quick.frames, {}).reason] ?? PROBLEMS[`no-${w.rep}`] ?? PROBLEMS['no-swing']);
+        // None was clear enough to go by itself: the surest one is shown, to be put right by hand.
       }
       status.textContent = 'Reading it frame by frame…';
       const [clip, result] = await readAll(found.length ? around(found[0], start, end) : [start, end], 420, progress(0.5, 1));
@@ -218,20 +226,20 @@ export async function add(kind, over) {
       frameStep(e.old ? OLD : e.name === 'CoachLoadError'
         ? 'Your video is fine, but the coach’s body tracking did not load. Check your connection and try again.'
         : 'The video could not be read all the way. Try again, or try a shorter one.');
-    } finally { lock?.release?.().catch(() => {}); lock = null; }
+    } finally { lock?.release?.().catch(() => {}); }
   }
-
-  /** Reading takes a while without a touch, and a phone that locks its screen stops it. */
-  let lock = null;
-  async function stayAwake() { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen').catch(() => null) ?? null; }
 
   /** One rep of a whole practice, saved as soon as it has been read. */
   async function keep(clip, result, practice) {
+    const packed = await packClip({ kind, side, source: 'upload', clip, result });
     if (!practice.saved) {
       practice.id = newId();
       await put({ id: practice.id, kind: 'session', player: who.id, sport, move, goal: now?.id ?? null, target: 0, created: Date.now() });
     }
-    await save({ ...await packClip({ kind, side, source: 'upload', clip, result }), player: who.id, session: practice.id, ...(now ? { goal: now.id } : {}) });
+    try { await save({ ...packed, player: who.id, session: practice.id, ...(now ? { goal: now.id } : {}) }); } catch (e) {
+      if (!practice.saved) await remove(practice.id).catch(() => {}); // no practice without a single rep in it
+      throw e;
+    }
     practice.saved = (practice.saved ?? 0) + 1;
   }
   const finish = (practice) => { if (!gone) location.hash = `#session-${practice.id}`; };

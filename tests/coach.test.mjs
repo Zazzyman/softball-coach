@@ -11,7 +11,7 @@ import { aimed, changes, medals, periods, practiceDays, shared, spoken, summariz
 import { BASICS } from '../src/analysis/model.js';
 import { mph } from '../src/analysis/speed.js';
 import { Track } from '../src/analysis/track.js';
-import { Watcher } from '../src/live/watcher.js';
+import { Watcher, plausible } from '../src/live/watcher.js';
 import { batter, bunter, pitcher } from './player.mjs';
 
 const swing = (o = {}) => analyzeHitting(batter(o), { side: o.side ?? 'R' });
@@ -157,6 +157,21 @@ test('live: each pitch is reported once, and swings are not pitches', () => {
   assert.equal(stream('pitching', [...pitcher(), ...later(pitcher(), 3)]).length, 2);
   assert.equal(stream('pitching', batter()).length, 0);
   assert.equal(stream('hitting', pitcher()).length, 0);
+});
+
+test('a whole practice keeps what looks like the real thing, also when told it is slowed', () => {
+  const real = (move, frames, slow, side = 'R') => {
+    const track = new Track(frames), at = MOVES[move].spots(track, side)[0], r = MOVES[move].analyze(track, { side, slow, near: at });
+    return r.ok && plausible(track, r, r.stretch);
+  };
+  assert.ok(real('hitting', batter(), false));
+  assert.ok(real('pitching', pitcher(), false));
+  for (const slow of [4, 8]) {
+    assert.ok(real('hitting', batter({ slow }), true), `a swing slowed ${slow} times`);
+    assert.ok(real('pitching', pitcher({ slow }), true), `a pitch slowed ${slow} times`);
+    assert.ok(!real('hitting', batter({ slow }), false), `slowed ${slow} times, and nobody said so`);
+  }
+  assert.ok(!real('hitting', pitcher(), false), 'a pitch is no swing');
 });
 
 test('live: a still batter is measured before the swing', () => {

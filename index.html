@@ -20,7 +20,8 @@
 <style>/* Just the loading screen, to show it before the rest is here. */
 html { background: #061a15; } body { margin: 0; font: 440 17px/1.5 system-ui, sans-serif; }
 .boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; padding: 24px; text-align: center; background: #061a15; color: #f4f7f1; }
-.spinner { width: 60px; height: 60px; }
+.boot .spinner { width: 72px; height: 72px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'><circle cx='30' cy='30' r='29' fill='%23dff02a'/><g fill='none' stroke='%23c8202f'><path stroke-width='1.6' d='M11 8.5C21 21 21 39 11 51.5M49 8.5C39 21 39 39 49 51.5'/><path stroke-width='7' stroke-dasharray='1.5 3.7' d='M11 8.5C21 21 21 39 11 51.5M49 8.5C39 21 39 39 49 51.5'/></g></svg>") center / contain no-repeat; animation: boot 1.6s linear infinite; }
+@keyframes boot { to { transform: rotate(1turn); } }
 </style>
 <link rel="preload" href="src/styles.css" as="style">
 <!-- Every part of the app, asked for at once. Otherwise each is only found inside another, one wait after the next on a weak signal. A test keeps this complete. -->

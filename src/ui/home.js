@@ -19,6 +19,8 @@ export async function home(_, from = null) {
   const reps = every.filter((r) => r.sport === sport);
   const move = goal ? MOVES[moveOf(goal)] : base;
   let el;
+  // The start page proper, from its top: both of the pages before it are this same address.
+  const begin = () => { scrollTo(0, 0); dispatchEvent(new HashChangeEvent('hashchange')); };
   const again = async () => { const next = await home(null, sport); el.replaceWith(next.el); el = next.el; next.shown?.(); };
   // Inside claude.ai this tag adds the page's own share and comment buttons.
   const header = (...more) => h(globalThis.claude ? 'claude-header' : 'header', { class: 'top' }, h('strong', {}, 'Softball coach'), ...more);
@@ -31,12 +33,12 @@ export async function home(_, from = null) {
       h('h1', {}, 'First, put this on your Home Screen'),
       h('p', {}, isApple() ? 'Do this before you start. Videos saved in Safari don’t move over to it.' : 'Then it opens like any other app, even with no signal.'),
       installHelp(),
-      h('button.link', { type: 'button', onclick: () => { setPrefs({ askedInstall: true }); dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Not now, use it in the browser')))));
+      h('button.link', { type: 'button', onclick: () => { setPrefs({ askedInstall: true }); begin(); } }, 'Not now, use it in the browser')))));
     return { el, bare: true };
   }
 
   // Whoever was welcomed by name, or has already begun, has been through this.
-  if (who.auto && !goals.length && !every.length && !p.met) return setup(who, sport, () => dispatchEvent(new HashChangeEvent('hashchange')));
+  if (who.auto && !goals.length && !every.length && !p.met) return setup(who, sport, begin);
 
   const tabs = sports(sport, (s) => { setPrefs({ sport: s }); again(); });
 
