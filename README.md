@@ -18,6 +18,8 @@ Everything runs on the phone itself. Videos are never uploaded.
   the end the coach says what got better and what is next.
 - **Progress.** How close you get to the goal and how often each problem shows, by
   day or by week. Send it to someone as one picture.
+- **Practice days.** The days of this week with practice, and a goal for how many
+  you want.
 - **Then and now.** Any rep next to an older one, with what was fixed since. The
   very first video of each move is always kept.
 - **Today's practice.** A warm-up, drills for what keeps going wrong, and reps with

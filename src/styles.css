@@ -103,7 +103,7 @@ input[type=checkbox]:checked { background: var(--main) url("data:image/svg+xml,%
 /* What follows on a sheet that comes up over the picture */
 .sheet { position: relative; z-index: 1; margin-top: -26px; padding-top: 30px; background: var(--bg); border-radius: 28px 28px 0 0; display: grid; gap: 34px; padding-bottom: 32px; }
 .band { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); display: grid; gap: 14px; }
-.band-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.band-head { display: flex; flex-wrap: wrap; width: 100%; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .band-head a { color: var(--soft); font-weight: 600; font-size: 15px; text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
 .card { background: var(--card); border-radius: 24px; box-shadow: var(--lift); padding: 20px; }
 .card-link { display: block; color: inherit; text-decoration: none; transition: transform .2s var(--out); }
@@ -340,6 +340,7 @@ span.chip { opacity: .6; }
 section.empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 30px 24px 26px; }
 .empty img { width: 104px; height: 104px; border-radius: 50%; margin-bottom: 8px; box-shadow: 0 16px 30px -14px rgb(6 26 21 / .6); }
 .notes > .wide, .session .wide { width: 100%; }
+h1:focus { outline: none; }
 .empty p { color: var(--soft); max-width: 30ch; text-wrap: balance; }
 .empty .button { margin-top: 10px; width: 100%; max-width: 340px; }
 

@@ -1,5 +1,5 @@
 import { choice, fold, h, icon, iconButton, plural, select, toast } from './dom.js';
-import { called, checksFor, clips, goalFor, judge, newId, player, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
+import { called, checksFor, clips, goalFor, judge, newId, player, players, prefs, put, save, setPrefs, sideFor, update } from '../store.js';
 import { loadPose } from '../pose/landmarker.js';
 import { PICTURE, quickJpeg } from '../pose/extract.js';
 import { Watcher, framing } from '../live/watcher.js';
@@ -24,7 +24,7 @@ const FRAMING = {
 export async function live() {
   let p = prefs();
   const { sport } = p, who = await player(), side = sideFor(sport, who);
-  const goal = await goalFor(sport, who), seasoned = (await clips('rep', sport, who)).length > 0;
+  const goal = await goalFor(sport, who), team = await players(), seasoned = (await clips('rep', sport, who)).length > 0;
   let move = goal ? moveOf(goal) : sport, w = MOVES[move], checks = checksFor(move);
   let only = checks.some((c) => c.id === who.focus?.[move]) ? who.focus[move] : null;
   let stream = null, running = false, gone = false, lock = null;
@@ -87,6 +87,8 @@ export async function live() {
       !seasoned && tips,
       !goal && h('p.note', {}, `No goal video yet, so your ${w.reps} are recorded but not coached.`),
       !goal && sport === 'hitting' && select('kind', 'What are you practicing?', KINDS.hitting.map(([name, m]) => [m, name]), move, (m) => { move = m; w = MOVES[m]; checks = checksFor(m); showIntro(); }),
+      // With one phone for several players, it matters whose reps these are.
+      team.length > 1 && select('who', 'Who is up?', team.map((x) => [x.id, x.name]), who.id, (id) => { setPrefs({ player: id }); dispatchEvent(new HashChangeEvent('hashchange')); }),
       start, options, sound,
     ].filter(Boolean));
   }

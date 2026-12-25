@@ -2,7 +2,7 @@ import { day, dial, fold, h, icon, plural, topBar, when } from './dom.js';
 import { clips, goalFor, goalOf, judge, list, player, players, update } from '../store.js';
 import { MOVES, moveOf } from '../analysis/moves.js';
 import { checkById } from '../analysis/checks.js';
-import { aimed, summarize } from '../analysis/practice.js';
+import { aimed, practiceDays, summarize } from '../analysis/practice.js';
 import { tell } from '../analysis/compare.js';
 import { empty } from './art.js';
 import { repList } from './home.js';
@@ -39,6 +39,10 @@ export async function session(id) {
     const earlier = before.filter((r) => goalOf(r, goals, now)?.id === goal.id).map((r) => judge(r, goal).score ?? 0);
     const best = earlier.length >= 5 && high > Math.max(...earlier);
     if (best) final.append(h('p.proud', {}, `${high}% is your best match with this goal so far.`));
+    // The practice that made it to the days a week this player wants.
+    const days = (until) => practiceDays(rows.filter((r) => r.kind === 'rep' && r.player === who.id && r.source === 'live' && r.created < until).map((r) => r.created));
+    const to = days(reps.at(-1).created + 1), from = days(reps[0].created);
+    if (who.weekly && to.thisWeek === who.weekly && from.thisWeek < who.weekly) final.append(h('p.proud', {}, `${plural(who.weekly, 'day')} this week. You made your goal!`));
     if (won.length) final.append(h('a.won', { href: '#medals', 'aria-label': `New: ${won.map(medalName).join(', ')}. See all medals` }, won.map((m) => h('div', {}, medal(m), h('span', {}, medalName(m))))));
     // The first look at a practice like that starts with a small film.
     if ((best || won.length) && !s.cheered && Date.now() - s.created < 864e5) cheer = won.length ? { medals: won } : { score: high, title: 'Your best match yet' };

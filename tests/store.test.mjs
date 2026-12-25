@@ -187,6 +187,18 @@ test('a coach’s drawing comes back with a swing, and medals are in a backup', 
   assert.deepEqual(got.drawn, [{ t, lines: [line(0)] }, { t: 9, lines: [line(1)] }].sort((x, y) => x.t - y.t));
 });
 
+test('the days a week a player wants are in a backup, and nonsense is left out', async () => {
+  for (const [weekly, want] of [[3, 3], [undefined, undefined], ['x', undefined], [99, undefined]]) {
+    const me = await wipe();
+    await store.put({ ...me, name: 'Sam', auto: false, weekly });
+    await store.save(clip({}));
+    const kept = await backup();
+    await wipe();
+    await open(kept);
+    assert.equal((await store.players()).find((p) => p.id === me.id).weekly, want);
+  }
+});
+
 test('a welcome link carries its words, and a damaged one is refused', () => {
   const said = { to: 'Zoë 🥎', from: 'Coach', note: 'Swing <b>hard</b>, have fun!' };
   assert.deepEqual(readWelcome(writeWelcome(said)), said);

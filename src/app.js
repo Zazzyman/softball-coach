@@ -75,10 +75,15 @@ async function show() {
   }
   if (mine !== turn) { screen.leave?.(); return; }
   leave = screen.leave ?? null;
-  const back = before?.hash === hash ? before.y : 0;
+  const same = now?.hash === hash, first = !now; // the same: something on it was changed
+  const back = same ? y : before?.hash === hash ? before.y : 0;
   if (now?.hash !== hash) before = now && { ...now, y };
+  // So that a screen reader goes on from the top of the new page, or from the same button after a change on it.
+  const held = document.activeElement?.matches('#app button, #app a') ? document.activeElement : null;
   now = { hash };
   root.replaceChildren(screen.el);
+  const spot = same ? held && [...root.querySelectorAll(held.tagName)].find((x) => x.textContent === held.textContent) : root.querySelector('h1');
+  if (spot && !first) { if (!same) spot.tabIndex = -1; spot.focus({ preventScroll: true }); }
   if (!back) arrive(); // not when coming back to a spot further down
   const place = screen.bare ? undefined : PLACE[known];
   bar.hidden = place === undefined;

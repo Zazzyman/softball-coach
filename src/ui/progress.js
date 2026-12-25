@@ -1,5 +1,5 @@
-import { day, dial, fold, h, icon, plural, select, sports, topBar } from './dom.js';
-import { clips, goalFor, goalOf, judge, list, player, prefs, setPrefs } from '../store.js';
+import { day, dial, fold, h, icon, pick, plural, select, sports, topBar } from './dom.js';
+import { clips, goalFor, goalOf, judge, list, player, prefs, setPrefs, update } from '../store.js';
 import { MOVES, goalName, moveOf } from '../analysis/moves.js';
 import { periods, practiceDays, trends } from '../analysis/practice.js';
 import { lower, tell } from '../analysis/compare.js';
@@ -47,7 +47,7 @@ export async function progress() {
           parts.length > 1 && first !== last && h('p.small', {}, `Was ${pct(first)} at first`));
       })), gone.length > 0 && h('p.fixed', {}, h('strong', {}, 'Fixed: '), gone.map((t) => lower(tell(t).title)).join(', '))));
     }
-    if (times.length) wide.push(week(times));
+    if (times.length) wide.push(week(times, who));
 
     const practices = rows.filter((r) => r.kind === 'session' && r.player === who.id && r.sport === sport)
       .map((s) => ({ s, of: mine.filter((r) => r.session === s.id) })).filter((x) => x.of.length);
@@ -84,10 +84,15 @@ export async function progress() {
   return { el, shown: () => { redraw(); width = body.clientWidth; watch.observe(body); }, leave: () => watch.disconnect() };
 }
 
-/** The days of this week with practice, and how many weeks in a row. */
-function week(times) {
-  const { weeks, thisWeek, inRow } = practiceDays(times), today = new Date().toDateString();
-  return h('section', {}, h('h2', {}, 'Practice days'), h('p', {}, h('strong', {}, plural(thisWeek, 'day')), ` this week${inRow > 1 ? `, ${inRow} weeks in a row` : ''}`),
+/** The days of this week with practice, how many weeks in a row, and how many days a week the player wants. */
+function week(times, who) {
+  const { weeks, thisWeek, inRow } = practiceDays(times), today = new Date().toDateString(), want = who.weekly;
+  const set = async () => {
+    const n = await pick('How many days a week?', [...[2, 3, 4, 5, 6].map((d) => [String(d), `${d} days`]), ...(want ? [['0', 'No goal']] : [])]);
+    if (n) { await update(who.id, { weekly: +n || undefined }); dispatchEvent(new HashChangeEvent('hashchange')); }
+  };
+  return h('section', {}, h('div.band-head', {}, h('h2', {}, 'Practice days'), h('button.link', { type: 'button', 'aria-label': want ? 'Change how many days a week' : null, onclick: set }, want ? 'Change' : 'Set a goal')),
+    h('p', {}, h('strong', {}, want ? `${thisWeek} of ${want} days` : plural(thisWeek, 'day')), ` this week${inRow > 1 ? `, ${inRow} weeks in a row` : ''}`),
     h('div.week', { 'aria-hidden': 'true' }, weeks.at(-1).map((d, i) => h('i', { class: [d.count ? 'on' : '', new Date(d.start).toDateString() === today ? 'now' : ''].join(' ').trim() }, 'MTWTFSS'[i]))));
 }
 

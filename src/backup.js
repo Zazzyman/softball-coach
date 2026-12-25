@@ -23,7 +23,7 @@ export async function pack(type, { ids = [], onProgress = () => {}, bare = false
   return makeZip(files());
 }
 
-const person = ({ id, name, bats, throws, created, goals, focus, medals }) => ({ id, name, bats, throws, created, goals, focus, medals });
+const person = ({ id, name, bats, throws, created, goals, focus, medals, weekly }) => ({ id, name, bats, throws, created, goals, focus, medals, weekly });
 
 /** Everything there is, or only goals and starred reps. */
 export async function backup({ only = false, onProgress } = {}) {
@@ -142,7 +142,7 @@ const numbers = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v])
 function cleanPlayer(p) {
   if (!ID.test(p?.id)) return null;
   const links = (o, test) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => test(k, v)));
-  return { id: p.id, name: text(p.name, 40)?.trim() || 'Player', bats: side(p.bats), throws: side(p.throws), created: num(p.created), goals: links(p.goals, (k, v) => ['hitting', 'pitching'].includes(k) && ID.test(v)), focus: links(p.focus, (k, v) => MOVES[k] && checkById[v]), medals: links(p.medals, (k, v) => /^(reps|days|weeks|match)\d{1,4}$/.test(k) && Number.isFinite(v)) };
+  return { id: p.id, name: text(p.name, 40)?.trim() || 'Player', bats: side(p.bats), throws: side(p.throws), created: num(p.created), goals: links(p.goals, (k, v) => ['hitting', 'pitching'].includes(k) && ID.test(v)), focus: links(p.focus, (k, v) => MOVES[k] && checkById[v]), medals: links(p.medals, (k, v) => /^(reps|days|weeks|match)\d{1,4}$/.test(k) && Number.isFinite(v)), ...(p.weekly >= 1 && p.weekly <= 7 ? { weekly: Math.round(p.weekly) } : {}) };
 }
 const cleanSession = (s) => (ID.test(s?.id) && ID.test(s.player) && Number.isFinite(s.created) && MOVES[s.move]
   ? { id: s.id, kind: 'session', player: s.player, sport: MOVES[s.move].sport, move: s.move, goal: ID.test(s.goal) ? s.goal : null, target: num(s.target) ?? 0, ...(checkById[s.only] ? { only: s.only } : {}), created: s.created } : null);

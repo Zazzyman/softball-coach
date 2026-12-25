@@ -3,6 +3,7 @@ import { empty } from './art.js';
 import { clips, goalFor, goalOf, judge, list, player, prefs, setPrefs, update } from '../store.js';
 import { MOVES, moveOf } from '../analysis/moves.js';
 import { habits, lower, tell } from '../analysis/compare.js';
+import { practiceDays } from '../analysis/practice.js';
 
 const WARM = {
   hitting: 'Jog a little, swing your arms in circles, then take 10 easy swings with no ball. Stop if anything hurts.',
@@ -60,5 +61,6 @@ export async function plan() {
     ring.replaceChildren(dial((done / boxes.length) * 100, '', `${done}/${boxes.length}`));
   };
   finished();
-  return page(h('div.plan-top', {}, h('div', {}, h('strong', {}, 'Today’s plan'), h('p', {}, 'Tick off each step when it’s done.')), ring), all, ol);
+  const days = practiceDays(rows.filter((r) => r.kind === 'rep' && r.player === who.id && r.source === 'live').map((r) => r.created)).thisWeek;
+  return page(h('div.plan-top', {}, h('div', {}, h('strong', {}, 'Today’s plan'), h('p', {}, who.weekly ? `${days} of ${who.weekly} practice days this week` : 'Tick off each step when it’s done.')), ring), all, ol);
 }
